@@ -13,7 +13,7 @@ await p.goto('http://localhost:8765/index.html#/nuevo'); await p.waitForSelector
 await p.fill('.wf input >> nth=0', 'Informe de prueba');
 await p.click('text=Seguir: el modo →'); await p.waitForSelector('.mode-pick');
 await p.click('.mode-opt >> text=Salud y psicología'); await p.click('.purp-card >> text=Informe para decidir');
-await p.click('text=Seguir: los datos →'); await p.click('.example >> text=Pingüinos'); await p.waitForTimeout(250);
+await p.click('text=Seguir: los datos →'); await p.click('.example >> text=Censo 2022: radios'); await p.waitForTimeout(250);
 await p.click('text=Seguir'); await p.waitForTimeout(250); await p.click('text=Crear el proyecto');
 await p.waitForSelector('.paper svg', { timeout: 25000 }); await p.waitForTimeout(1200);
 for (const fmt of ['svg', 'png', 'pdf']) {

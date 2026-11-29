@@ -1,4 +1,5 @@
 import { SAMPLES } from '../src/data/samples.js';
+import './fixtures-pinguinos.mjs';
 import { renderFigure } from '../src/charts/figure.js';
 const T = {}; for (const s of SAMPLES) { const t = s.build(); t.id = s.id; T[s.id] = t; }
 const k = (tid, n) => T[tid].columns.find((c) => c.name.startsWith(n)).key;

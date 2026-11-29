@@ -1,4 +1,5 @@
 import { SAMPLES } from '../src/data/samples.js';
+import './fixtures-pinguinos.mjs';
 import { renderFigure } from '../src/charts/figure.js';
 import { buildTable } from '../src/data/table.js';
 const T = {}; for (const s of SAMPLES) { const t = s.build(); t.id = s.id; T[s.id] = t; }

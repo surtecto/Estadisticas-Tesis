@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.env.OUT || '/tmp/claude-0/sh';
-const TABLES = [['Pingüinos', 'Ciencias naturales y ambiente', 'Explorar para entender'], ['Gapminder', 'Economía y gestión pública', 'Informe para decidir'], ['Población por edad', 'Geografía y estudios territoriales', 'Tesis o artículo'], ['Clima', 'General', 'Clase o exposición'], ['Partidos bonaerenses', 'Geografía y estudios territoriales', 'Divulgación y redes'], ['Pingüinos', 'Salud y psicología', 'Informe para decidir'], ['Gapminder', 'Ciencias sociales', 'Divulgación y redes']];
+const TABLES = [['Censo 2022: radios', 'Ciencias naturales y ambiente', 'Explorar para entender'], ['Gapminder', 'Economía y gestión pública', 'Informe para decidir'], ['Población por edad', 'Geografía y estudios territoriales', 'Tesis o artículo'], ['Clima', 'General', 'Clase o exposición'], ['Partidos bonaerenses', 'Geografía y estudios territoriales', 'Divulgación y redes'], ['Censo 2022: los 135', 'Salud y psicología', 'Informe para decidir'], ['Gapminder', 'Ciencias sociales', 'Divulgación y redes']];
 const LEVELS = ['Simple', 'Media', 'Compleja'];
 const only = process.argv[2] ? +process.argv[2] : null;
 const b = await chromium.launch();

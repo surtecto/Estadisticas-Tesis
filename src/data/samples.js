@@ -1,5 +1,4 @@
 // Tablas de ejemplo con datos reales y su cita (vega-datasets y la cartografía incluida).
-import penguins from '../../node_modules/vega-datasets/data/penguins.json';
 import gapminder from '../../node_modules/vega-datasets/data/gapminder.json';
 import population from '../../node_modules/vega-datasets/data/population.json';
 import seattle from '../../node_modules/vega-datasets/data/seattle-weather.csv';
@@ -9,16 +8,7 @@ import { geoFeatures } from '../charts/geo.js';
 import { d3 } from '../charts/core.js';
 import { CENSO, CITA_INDEC } from './censo2022.js';
 
-const ES = { Adelie: 'Adelia', Chinstrap: 'Barbijo', Gentoo: 'Papúa', MALE: 'Macho', FEMALE: 'Hembra' };
 export const SAMPLES = [
-  {
-    id: 'pinguinos', name: 'Pingüinos de Palmer (Antártida)', desc: '344 pingüinos de tres especies e islas: pico, aleta, masa y sexo. Para comparar grupos, correlacionar y modelar.',
-    source: 'Gorman, K. B., Williams, T. D. y Fraser, W. R. (2014). Palmer Station Antarctica LTER. Paquete palmerpenguins (Horst, Hill y Gorman, 2020).',
-    build() {
-      const rows = penguins.map((r) => ({ Especie: ES[r.Species] || r.Species, Isla: r.Island, 'Largo del pico (mm)': r['Beak Length (mm)'], 'Alto del pico (mm)': r['Beak Depth (mm)'], 'Largo de la aleta (mm)': r['Flipper Length (mm)'], 'Masa corporal (g)': r['Body Mass (g)'], Sexo: ES[r.Sex] || null }));
-      return buildTable(jsonToRows(rows), { name: 'Pingüinos de Palmer', source: { file: 'palmerpenguins', citation: this.source } });
-    },
-  },
   {
     id: 'gapminder', name: 'Gapminder: esperanza de vida y fecundidad', desc: '63 países cada 5 años (1955–2005): población, esperanza de vida y fecundidad. Para series, burbujas y pendientes.',
     source: 'Fundación Gapminder, vía vega-datasets.',

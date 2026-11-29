@@ -1,5 +1,6 @@
 // Del texto al gráfico: párrafos de prueba sobre las tablas de ejemplo. Cada caso dice qué gráfico tiene que salir primero.
 import { SAMPLES } from '../src/data/samples.js';
+import './fixtures-pinguinos.mjs';
 import { readPassage, proposeFromText, checkNumbers } from '../src/stats/passage.js';
 import { runAnalysis } from '../src/stats/analyses.js';
 import { CHART_TYPES } from '../src/charts/types.js';

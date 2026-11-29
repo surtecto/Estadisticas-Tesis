@@ -364,7 +364,7 @@ export function proposeFromText(t, mode, rd, project = null) {
   const pctMeasure = numsM.some(isPctCol);
   const compCues = ((rd.intents.find((x) => x.id === 'composicion') || {}).cues || []).filter((q) => !pctMeasure || !/^(%|por ?ciento|porcentajes?|la mitad|un tercio|dos tercios|un cuarto|proporci[oó]n\w*)$/i.test(q.w.trim()));
   const sComp = compCues.length + (!pctMeasure && rd.numbers.some((q) => q.pct) ? 1 : 0);
-  // la parte es la categoría que viene después de un porcentaje («el 44 % son Adelia») o de «composición por…»
+  // la parte es la categoría que viene después de un porcentaje («el 44 % son propietarios») o de «composición por…»
   const votes = new Map();
   const catMentions = [...rd.cols.filter((o) => isKey(o.col)).map((o) => ({ col: o.col, pos: o.pos })), ...rd.levels.filter((l) => l.col !== R.time).map((l) => ({ col: l.col, pos: l.pos }))].sort((a, b) => a.pos - b.pos);
   const vote = (from, win, w) => { const m = catMentions.find((q) => q.pos >= from && q.pos - from <= win); if (m && nLv(m.col) <= 12) votes.set(m.col, (votes.get(m.col) || 0) + w); };
@@ -584,7 +584,7 @@ export function checkNumbers(t0, rd, proposal = null) {
     if (own.length !== 1) continue;
     t.columns.forEach((c, j) => { if (isNum(c) && c !== R.time && own[0][j] != null) F(+own[0][j], `${c.name} de «${l.level}»`, kindOf(c)); });
   }
-  // dos valores nombrados de columnas distintas («en la isla Biscoe los machos…»): el grupo que forman juntos
+  // dos valores nombrados de columnas distintas («en el campo, los hogares con internet…»): el grupo que forman juntos
   const lvU = rd.levels.filter((l, i, a) => a.findIndex((x) => x.col === l.col && x.level === l.level) === i).slice(0, 8);
   for (let a = 0; a < lvU.length; a++) for (let b = a + 1; b < lvU.length; b++) {
     const A = lvU[a], B = lvU[b];

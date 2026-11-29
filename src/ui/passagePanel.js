@@ -89,7 +89,7 @@ export async function passageDialog(E, { text = null, tableId = null } = {}) {
         ...(E.tableOrder.length > 1 ? [el('div', { class: 'field psg-table' }, el('label', {}, 'Tabla a la que se refiere'), tsel)] : []),
         ...(none ? [el('p', { class: 'warn-note' }, `No encontré en el texto ninguna columna ni categoría de «${t.name}». Probá nombrar la variable como figura en la tabla (${t.columns.slice(0, 4).map((c) => c.name).join(', ')}…) o elegí otra tabla.`)] : [
           chips('Medidas', numsC, 'c-num'), chips('Categorías', catsC, 'c-cat'), chips('Valores nombrados', [...new Set(rd.levels.map((l) => `${l.level}${l.partial ? ` (por «${l.word}»)` : ''}`))], 'c-level'),
-          chips('Momentos', [...new Set(rd.times.map((x) => `${x.v}${x.inData ? '' : ' (no está en la tabla)'}`))], 'c-time'),
+          chips('Momentos', [...new Set(rd.times.map((x) => `${x.v}${x.inData || !rd.roles.time ? '' : ' (no está en la tabla)'}`))], 'c-time'),
           chips('Qué quiere decir', rd.intents.slice(0, 3).map((i) => i.name), 'c-cue'),
         ].filter(Boolean)));
       if (!none && (rd.absent || []).length) left.append(el('p', { class: 'warn-note' }, `El texto habla de ${rd.absent.map((a) => `${a.name} («${a.word}»)`).join(', ')} y «${t.name}» no tiene una columna que lo mida: ningún gráfico de esta tabla va a mostrar eso.`));

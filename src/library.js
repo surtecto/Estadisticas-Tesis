@@ -177,6 +177,7 @@ export async function importProject(obj, fallbackName = 'Proyecto importado') {
   np.analyses = (fp.analyses || []).map((a) => ({ ...a, tableId: tmap[a.tableId] || a.tableId }));
   np.activeFigureId = active || figIds[0] || null;
   np.geo = fp.geo || null;
+  for (const k of ['mode', 'styles', 'palettes']) if (fp[k] != null) np[k] = fp[k];
   await saveProject(np);
   return np;
 }

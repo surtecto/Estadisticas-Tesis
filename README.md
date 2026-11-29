@@ -7,7 +7,7 @@ Generador web de **gráficos y mapas estadísticos para tesis e investigación**
 ## Inicio y proyectos
 - **Planoteca:** cada proyecto es una lámina con la vista previa de su primera figura y su rótulo (tipo de trabajo, figuras y tablas, autoría, últimos cambios). Abrir, duplicar, exportar o eliminar.
 - **Proyecto nuevo en cuatro pasos:** el trabajo (título, autoría, institución, licencia, separador decimal), el modo (nivel, disciplina y destino), los datos (archivo, celdas pegadas o tabla de ejemplo) y la primera figura (destino y estilo).
-- **Modelos de ejemplo con datos reales:** lámina de tesis (pingüinos de Palmer), infografía (Gapminder) con versión neón para proyectar, pirámides de población, mapa de partidos bonaerenses y series de clima.
+- **Modelos de ejemplo con datos reales:** infografía (Gapminder) con versión neón para proyectar, pirámides de población, mapa de partidos bonaerenses y series de clima.
 - **Carpeta de proyectos** (Chrome y Edge): la misma lógica de Mapas-Tesis; cada proyecto se guarda como `nombre__id.json`, con conflictos resueltos conservando las dos versiones.
 
 ## Modos de trabajo: tres niveles, según la disciplina y el destino
@@ -76,7 +76,6 @@ También: **rangos flotantes** (inicio–fin con extensión, escala logarítmica
 | Fuente | Uso |
 |---|---|
 | Instituto Geográfico Nacional, SIG 250, vía [mgaitan/departamentos_argentina](https://github.com/mgaitan/departamentos_argentina) | Departamentos y partidos (geometría simplificada; 134 partidos bonaerenses, sin Lezama) |
-| Gorman, Williams y Fraser (2014), paquete palmerpenguins | Tabla de ejemplo |
 | Fundación Gapminder; Oficina del Censo de los EE. UU. (IPUMS); NOAA — vía [vega-datasets](https://github.com/vega/vega-datasets) | Tablas de ejemplo |
 
 ## Desarrollo

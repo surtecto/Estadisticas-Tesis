@@ -42,7 +42,7 @@ export function renderFigurePanel(E, b) {
   // ---- paleta y rampa
   const th = getTheme(f.style);
   const pid = f.palette || th.palette;
-  const ps = el('select', {}, ...PALETTES.map((p) => el('option', { value: p.id, selected: p.id === pid }, p.name)));
+  const ps = el('select', {}, ...PALETTES.filter((p) => !p.hidden || p.id === pid).map((p) => el('option', { value: p.id, selected: p.id === pid }, p.name)));
   ps.addEventListener('change', () => { f.palette = ps.value; E.changed('paleta', { right: true }); });
   const sw = el('div', { class: 'swatches' }, ...paletteColors(getPalette(pid), 8).map((c) => el('span', { style: { background: c }, title: c })));
   const rs = el('select', {}, ...RAMPS.map((r) => el('option', { value: r.id, selected: r.id === (f.ramp || th.ramp) }, r.name)));

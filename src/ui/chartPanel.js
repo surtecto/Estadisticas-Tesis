@@ -370,7 +370,7 @@ function colorsBox(E, p, t) {
     hi.addEventListener('change', () => { const s = new Set(p.options.hideLevels || []); if (hi.checked) s.delete(l); else s.add(l); p.options.hideLevels = [...s]; E.changed('ocultar'); });
     list.appendChild(el('label', { class: 'lvc' }, hi, ci, el('span', {}, l)));
   });
-  const ps = el('select', {}, el('option', { value: '' }, 'La de la figura'), ...PALETTES.map((x) => el('option', { value: x.id, selected: p.options.palette === x.id }, x.name)));
+  const ps = el('select', {}, el('option', { value: '' }, 'La de la figura'), ...PALETTES.filter((x) => !x.hidden || p.options.palette === x.id).map((x) => el('option', { value: x.id, selected: p.options.palette === x.id }, x.name)));
   ps.addEventListener('change', () => { if (ps.value) p.options.palette = ps.value; else delete p.options.palette; delete p.options.colors; E.changed('paleta', { left: true }); });
   return el('details', { class: 'sec' }, el('summary', {}, `Colores de «${c.name}»`), el('div', { class: 'field' }, el('label', {}, 'Paleta de este panel'), ps), list,
     el('div', { class: 'btn-row' }, el('button', { type: 'button', class: 'btn small', onclick: () => { delete p.options.colors; delete p.options.hideLevels; E.changed('colores', { left: true }); } }, 'Volver a la paleta')),

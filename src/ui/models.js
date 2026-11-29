@@ -43,36 +43,6 @@ export const MODELS = [
     },
   },
   {
-    name: 'Lámina de tesis: pingüinos de Palmer',
-    desc: 'Cuatro paneles A–D en una página A4 (dispersión con rectas por grupo, violines con comparaciones, barras apiladas e histograma), estilo APA, y análisis guardados (ANOVA y regresión).',
-    async create() {
-      const { p, ts } = await project({ name: 'Modelo · Pingüinos de Palmer', title: 'Morfometría de tres especies de pingüinos en el archipiélago Palmer' }, ['pinguinos'], { level: 'media', discipline: 'ambiente', purpose: 'tesis' });
-      const t = ts.pinguinos;
-      await createFigure(p.id, defaultFigure({
-        name: 'Lámina morfométrica', style: 'tesis', media: { profileId: 'tesis-a4-media', quality: 'estandar' }, title: 'Morfometría de los pingüinos de Palmer según especie, isla y sexo',
-        caption: { mode: 'apa', number: '1', note: '', source: 'Gorman, Williams y Fraser (2014), Palmer Station LTER.', autoNotes: true, inside: true }, layout: { cols: 2, gap: 6, letters: true },
-        panels: [
-          P(t, 'scatter', { x: k(t, 'Largo de la aleta'), y: k(t, 'Masa'), color: k(t, 'Especie') }, { trend: 'linear', band: true }, { title: 'Masa y aleta' }),
-          P(t, 'violin', { x: k(t, 'Especie'), y: k(t, 'Largo del pico'), color: k(t, 'Especie') }, { points: true, annotate: 'brackets', legend: 'none' }, { title: 'Largo del pico' }),
-          P(t, 'bar', { x: k(t, 'Isla'), color: k(t, 'Especie') }, { stack: 'stack', showValues: true, legend: 'none' }, { title: 'Especies por isla', agg: 'count' }),
-          P(t, 'hist', { y: k(t, 'Alto del pico'), color: k(t, 'Especie') }, { overlay: 'overlap', legend: 'none' }, { title: 'Alto del pico' }),
-        ],
-      }));
-      await createFigure(p.id, defaultFigure({
-        name: 'Masa por especie y sexo', style: 'revista', media: { profileId: 'revista-1col', quality: 'estandar' }, title: 'Masa corporal media por especie y sexo',
-        caption: { mode: 'apa', number: '2', note: '', source: 'Gorman, Williams y Fraser (2014).', autoNotes: true, inside: true },
-        panels: [P(t, 'meanci', { x: k(t, 'Especie'), y: k(t, 'Masa'), color: k(t, 'Sexo') }, { points: true, legend: 'bottom' }, { agg: 'mean' })],
-      }));
-      const pr = await getProject(p.id);
-      pr.analyses = [
-        { id: uid('A'), aid: 'reg', tableId: t.id, params: { y: k(t, 'Masa'), xs: [k(t, 'Largo de la aleta'), k(t, 'Especie'), k(t, 'Sexo')] }, created: new Date().toISOString() },
-        { id: uid('A'), aid: 'compareK', tableId: t.id, params: { y: k(t, 'Largo del pico'), g: k(t, 'Especie'), adjust: 'holm' }, created: new Date().toISOString() },
-      ];
-      await saveProject(pr);
-      return finish(p.id);
-    },
-  },
-  {
     name: 'Infografía: Gapminder',
     desc: 'Estilo infográfico (como tus imágenes de referencia): cifras con anillos, líneas con una serie destacada, burbujas y mosaico; para pantalla y redes, y una versión neón para proyectar.',
     async create() {
