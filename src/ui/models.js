@@ -7,8 +7,8 @@ import { buildTable } from '../data/table.js';
 const k = (t, prefix) => { const c = t.columns.find((x) => x.name.startsWith(prefix)); if (!c) throw new Error(`Falta la columna ${prefix}`); return c.key; };
 const P = (t, type, enc, options = {}, extra = {}) => ({ id: uid('P'), tableId: t.id, type, enc, options: { legend: 'auto', ...options }, filters: [], agg: 'sum', title: '', span: 1, ...extra });
 async function finish(id) { const pr = await getProject(id); pr.activeFigureId = (pr.figureIds || [])[0] || null; await saveProject(pr); return pr; }
-async function project(meta, sampleIds) {
-  const p = await createProject({ kind: 'tesis-doctoral', author: '', ...meta });
+async function project(meta, sampleIds, mode = null) {
+  const p = await createProject({ kind: 'tesis-doctoral', author: '', ...meta }, mode ? { mode } : {});
   const ts = {};
   for (const id of sampleIds) { const s = getSample(id); const t = await addTable(p.id, s.build()); ts[id] = t; }
   return { p, ts };
@@ -19,7 +19,7 @@ export const MODELS = [
     name: 'Rangos: alcance de los sentidos',
     desc: 'Tu gráfico de barras de rango rehecho en la app: escala logarítmica de 1 cm a 1.000 km, tramo habitual y extensión, flechas, notas y franjas E0–E5. Valores aproximados leídos de la imagen.',
     async create() {
-      const p = await createProject({ kind: 'tesis-doctoral', name: 'Modelo · Alcance de los sentidos', title: 'El paisaje pampeano desde el cuerpo: alcance de cada sentido' });
+      const p = await createProject({ kind: 'tesis-doctoral', name: 'Modelo · Alcance de los sentidos', title: 'El paisaje pampeano desde el cuerpo: alcance de cada sentido' }, { mode: { level: 'simple', discipline: 'geografia', purpose: 'tesis' } });
       const raw = [
         ['Sentido', 'Desde (m)', 'Hasta (m)', 'Extensión hasta (m)', 'Nota', 'Final'],
         ['Cenestesia e interocepción', 0.01, 0.3, null, 'el interior del tronco', ''],
@@ -46,7 +46,7 @@ export const MODELS = [
     name: 'Lámina de tesis: pingüinos de Palmer',
     desc: 'Cuatro paneles A–D en una página A4 (dispersión con rectas por grupo, violines con comparaciones, barras apiladas e histograma), estilo APA, y análisis guardados (ANOVA y regresión).',
     async create() {
-      const { p, ts } = await project({ name: 'Modelo · Pingüinos de Palmer', title: 'Morfometría de tres especies de pingüinos en el archipiélago Palmer' }, ['pinguinos']);
+      const { p, ts } = await project({ name: 'Modelo · Pingüinos de Palmer', title: 'Morfometría de tres especies de pingüinos en el archipiélago Palmer' }, ['pinguinos'], { level: 'media', discipline: 'ambiente', purpose: 'tesis' });
       const t = ts.pinguinos;
       await createFigure(p.id, defaultFigure({
         name: 'Lámina morfométrica', style: 'tesis', media: { profileId: 'tesis-a4-media', quality: 'estandar' }, title: 'Morfometría de los pingüinos de Palmer según especie, isla y sexo',
@@ -76,7 +76,7 @@ export const MODELS = [
     name: 'Infografía: Gapminder',
     desc: 'Estilo infográfico (como tus imágenes de referencia): cifras con anillos, líneas con una serie destacada, burbujas y mosaico; para pantalla y redes, y una versión neón para proyectar.',
     async create() {
-      const { p, ts } = await project({ name: 'Modelo · Gapminder', title: 'Esperanza de vida y fecundidad en el mundo, 1955–2005', kind: 'divulgacion' }, ['gapminder']);
+      const { p, ts } = await project({ name: 'Modelo · Gapminder', title: 'Esperanza de vida y fecundidad en el mundo, 1955–2005', kind: 'divulgacion' }, ['gapminder'], { level: 'simple', discipline: 'sociales', purpose: 'divulgacion' });
       const t = ts.gapminder;
       const y2005 = [{ col: k(t, 'Año'), op: 'eq', val: '2005' }];
       await createFigure(p.id, defaultFigure({
@@ -101,7 +101,7 @@ export const MODELS = [
     name: 'Pirámides de población',
     desc: 'Estructura por edad y sexo en dos censos, lado a lado y en porcentaje para que sean comparables; estilo humanidades.',
     async create() {
-      const { p, ts } = await project({ name: 'Modelo · Pirámides', title: 'Transición demográfica en dos censos' }, ['poblacion']);
+      const { p, ts } = await project({ name: 'Modelo · Pirámides', title: 'Transición demográfica en dos censos' }, ['poblacion'], { level: 'simple', discipline: 'geografia', purpose: 'tesis' });
       const t = ts.poblacion;
       const f = (y) => [{ col: k(t, 'Censo'), op: 'eq', val: String(y) }];
       await createFigure(p.id, defaultFigure({
@@ -116,7 +116,7 @@ export const MODELS = [
     name: 'Mapa estadístico: partidos bonaerenses',
     desc: 'Coroplético por clases (Jenks) sobre la cartografía del IGN incluida, estilo pampa, con un histograma de la misma variable al lado.',
     async create() {
-      const { p, ts } = await project({ name: 'Modelo · Mapa de partidos', title: 'Superficie de los partidos de la provincia de Buenos Aires' }, ['partidos']);
+      const { p, ts } = await project({ name: 'Modelo · Mapa de partidos', title: 'Superficie de los partidos de la provincia de Buenos Aires' }, ['partidos'], { level: 'simple', discipline: 'geografia', purpose: 'tesis' });
       const t = ts.partidos;
       await createFigure(p.id, defaultFigure({
         name: 'Superficie por partido', style: 'pampa', media: { profileId: 'tesis-a4-media', quality: 'estandar' }, page: { w: 160, h: 140 }, title: 'Superficie de los partidos de la provincia de Buenos Aires',
@@ -130,7 +130,7 @@ export const MODELS = [
     name: 'Series y estacionalidad: clima de Seattle',
     desc: 'Mapa de calor mes por año, líneas por año y cajas por tipo de tiempo; estilo mínimo (Tufte).',
     async create() {
-      const { p, ts } = await project({ name: 'Modelo · Clima', title: 'Estacionalidad de la temperatura y la lluvia' }, ['clima']);
+      const { p, ts } = await project({ name: 'Modelo · Clima', title: 'Estacionalidad de la temperatura y la lluvia' }, ['clima'], { level: 'media', discipline: 'ambiente', purpose: 'explorar' });
       const t = ts.clima;
       await createFigure(p.id, defaultFigure({
         name: 'Estacionalidad', style: 'minimo', media: { profileId: 'tesis-a4', quality: 'estandar' }, page: { w: 160, h: 200 }, title: 'Temperatura máxima media por mes y año, y precipitación según el tipo de tiempo',

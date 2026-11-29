@@ -1,12 +1,13 @@
 {
   "name": "estadisticas-tesis",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "",
   "main": "index.js",
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --dev",
-    "test": "node tests/stats.test.mjs"
+    "test": "node tests/stats.test.mjs",
+    "test:modes": "node tools/test-modes.mjs"
   },
   "keywords": [],
   "author": "",

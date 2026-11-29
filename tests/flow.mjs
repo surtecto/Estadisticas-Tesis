@@ -8,7 +8,7 @@ p.on('console', (m) => { if (m.type() === 'error') logs.push('console: ' + m.tex
 p.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
 const step = async (name, fn) => { try { await fn(); } catch (e) { logs.push(`✗ ${name}: ${e.message.split('\n')[0]}`); } };
 await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(800);
-await step('nuevo', async () => { await p.click('.blank-sheet'); await p.fill('.wf input', 'Prueba Giles'); await p.click('text=Seguir: los datos'); });
+await step('nuevo', async () => { await p.click('.blank-sheet'); await p.fill('.wf input', 'Prueba Giles'); await p.click('text=Seguir: el modo'); await p.waitForSelector('.mode-pick'); await p.click('text=Seguir: los datos'); });
 await step('archivo', async () => {
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.choice-file')]);
   await fc.setFiles('/tmp/claude-0/prueba.xlsx'); await p.waitForTimeout(800);

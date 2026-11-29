@@ -47,8 +47,8 @@ export async function listProjects() {
   }).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
 }
 export const getProject = (id) => dbGet('proyectos', id);
-export async function createProject(meta) {
-  const p = stamp({ id: uid('P'), meta: defaultMeta(meta), created: now(), figureIds: [], tableIds: [], activeFigureId: null, analyses: [] });
+export async function createProject(meta, extra = {}) {
+  const p = stamp({ id: uid('P'), meta: defaultMeta(meta), created: now(), figureIds: [], tableIds: [], activeFigureId: null, analyses: [], ...extra });
   await dbPut('proyectos', p);
   notify(p.id);
   return p;

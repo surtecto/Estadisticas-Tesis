@@ -6,9 +6,18 @@ Generador web de **gráficos y mapas estadísticos para tesis e investigación**
 
 ## Inicio y proyectos
 - **Planoteca:** cada proyecto es una lámina con la vista previa de su primera figura y su rótulo (tipo de trabajo, figuras y tablas, autoría, últimos cambios). Abrir, duplicar, exportar o eliminar.
-- **Proyecto nuevo en tres pasos:** el trabajo (título, autoría, institución, licencia, separador decimal), los datos (archivo, celdas pegadas o tabla de ejemplo) y la primera figura (destino y estilo).
+- **Proyecto nuevo en cuatro pasos:** el trabajo (título, autoría, institución, licencia, separador decimal), el modo (nivel, disciplina y destino), los datos (archivo, celdas pegadas o tabla de ejemplo) y la primera figura (destino y estilo).
 - **Modelos de ejemplo con datos reales:** lámina de tesis (pingüinos de Palmer), infografía (Gapminder) con versión neón para proyectar, pirámides de población, mapa de partidos bonaerenses y series de clima.
 - **Carpeta de proyectos** (Chrome y Edge): la misma lógica de Mapas-Tesis; cada proyecto se guarda como `nombre__id.json`, con conflictos resueltos conservando las dos versiones.
+
+## Modos de trabajo: tres niveles, según la disciplina y el destino
+Cada proyecto tiene un modo (se elige en el asistente y se cambia desde la barra superior) que ordena toda la herramienta:
+
+- **Tres niveles de estadística.** *Simple* (describir: una variable por vez, cantidades, porcentajes, promedios, evolución; sin pruebas de hipótesis), *media* (comparar y relacionar: dos variables por vez, con pruebas, intervalos de confianza y tamaño del efecto) y *compleja* (modelar y estructurar: regresión múltiple y logística, ANOVA factorial, componentes principales, conglomerados). Cada nivel declara su límite: qué no alcanza a decir.
+- **Disciplina.** Geografía y estudios territoriales; arquitectura, urbanismo y planeamiento; ciencias sociales; historia y humanidades; salud y psicología; economía y gestión pública; ciencias naturales y ambiente; educación; o general. Define qué va primero en cada nivel (en geografía, el mapa, las tasas y la variación intercensal; en urbanismo, la composición por zona y la mediana de superficies; en salud, el tamaño del efecto y las mediciones pareadas), las convenciones gráficas (Spearman o Pearson, cajas o violines, mediana o media) y las cautelas propias (unidad espacial modificable y falacia ecológica, moneda constante, pseudorréplica, silencios del archivo).
+- **Destino de la lectura.** Explorar para entender, tesis o artículo, informe para decidir, clase o exposición, divulgación y redes. Define el lenguaje de los resultados (redacción APA, lectura en palabras simples o las dos), si las pruebas y los supuestos quedan a la vista o plegados (en el informe en Word pasan a un anexo técnico), el formato de la figura (tamaño, estilo, epígrafe APA o título que afirma) y si los gráficos van en una lámina o de a uno.
+- **Generar estadísticas.** Con una tabla y el modo, la app lee el papel de cada columna (tiempo, territorio, rótulo del caso, grupos, medidas, denominadores, pares antes–después, datos de panel, tablas ya agregadas con su columna de cantidades) y propone un plan de análisis y gráficos, cada pieza con su razón. Se revisa, se marca lo que entra y se ejecuta: los análisis van a «Resultados» y los gráficos a una lámina nueva (o a varias si no entran en la página), a figuras separadas o a la figura abierta. Con datos de panel usa el último momento para los cortes; con tablas agregadas arma pirámides, composiciones y tablas cruzadas ponderadas; descarta predictores colineales y el ANOVA factorial sin casos en todas las celdas, y lo dice.
+- **El modo ordena, no esconde.** La galería de gráficos y la lista de análisis muestran primero lo que la disciplina usa en ese nivel; lo de niveles superiores queda plegado, a un clic.
 
 ## Datos
 - **Importación:** Excel (`.xlsx`, `.xls`, `.xlsm`), `.ods`, CSV y TSV (detecta separador, coma decimal y codificación de Windows), JSON y celdas pegadas desde una planilla. Elección de la hoja, la fila del encabezado (las tablas del INDEC traen títulos arriba), encabezados de dos filas y notas finales a descartar. Las celdas combinadas se repiten.
@@ -50,4 +59,4 @@ También: **rangos flotantes** (inicio–fin con extensión, escala logarítmica
 | Fundación Gapminder; Oficina del Censo de los EE. UU. (IPUMS); NOAA — vía [vega-datasets](https://github.com/vega/vega-datasets) | Tablas de ejemplo |
 
 ## Desarrollo
-`npm install`, `npm run build` (esbuild: `assets/app.js`), `npm test` (motor estadístico contra `tests/ref.json`, generado con `python3 tests/ref.py`). La geometría se prepara con `node tools/prep_geo.mjs`.
+`npm install`, `npm run build` (esbuild: `assets/app.js`), `npm test` (motor estadístico contra `tests/ref.json`, generado con `python3 tests/ref.py`). `npm run test:modes` arma el plan de los 135 modos (3 niveles × 9 disciplinas × 5 destinos) sobre las cinco tablas de ejemplo y corre todos sus análisis. La geometría se prepara con `node tools/prep_geo.mjs`.

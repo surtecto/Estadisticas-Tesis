@@ -6,6 +6,7 @@ import { RAMPS, PALETTES, paletteColors, getPalette } from '../palette.js';
 import { PROVINCES } from '../charts/geo.js';
 import { UNIT_SYSTEMS } from '../charts/core.js';
 import { scaledTheme } from '../charts/figure.js';
+import { getMode, modeConfig, chartInLevel, recommendedCharts, CHART_LEVEL } from '../stats/modes.js';
 
 const LETTER = (i) => String.fromCharCode(65 + i);
 const ico = (paths, n) => el('span', { class: 'ty-ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" stroke="currentColor" stroke-width="1.4">${paths || ''}</svg>` });
@@ -42,16 +43,22 @@ export function renderChartPanel(E, b) {
   const t = E.tables[p.tableId];
   b.appendChild(el('div', { class: 'field' }, el('label', {}, 'Tabla'), tsel));
   // ---- tipo
+  // la galería se ordena por el modo: primero lo que la disciplina usa en este nivel, después el resto del nivel
+  // por familia y, plegados, los tipos de niveles superiores (nada se esconde del todo)
+  const mode = getMode(E.project), MC = modeConfig(mode);
   const gal = el('div', { class: 'type-gallery' });
+  const tbtn = (ty) => el('button', { type: 'button', class: `tg-btn ${p.type === ty.id ? 'on' : ''}`, title: `${ty.name}: ${ty.desc}`, 'aria-pressed': String(p.type === ty.id), onclick: () => setType(E, p, ty.id) }, ico(TYPE_ICONS[ty.id], 22), el('span', {}, ty.name));
+  const recIds = recommendedCharts(mode, 8);
+  if (recIds.length) { gal.appendChild(el('div', { class: 'tg-h tg-rec' }, `Para ${MC.discipline.short.toLowerCase()} · nivel ${MC.level.adj}`)); gal.appendChild(el('div', { class: 'tg-row' }, ...recIds.map((id) => tbtn(getType(id))))); }
   for (const g of TYPE_GROUPS) {
+    const tys = CHART_TYPES.filter((x) => x.group === g && chartInLevel(x.id, mode));
+    if (!tys.length) continue;
     gal.appendChild(el('div', { class: 'tg-h' }, g));
-    const row = el('div', { class: 'tg-row' });
-    for (const ty of CHART_TYPES.filter((x) => x.group === g)) {
-      row.appendChild(el('button', { type: 'button', class: `tg-btn ${p.type === ty.id ? 'on' : ''}`, title: `${ty.name}: ${ty.desc}`, 'aria-pressed': String(p.type === ty.id), onclick: () => setType(E, p, ty.id) },
-        ico(TYPE_ICONS[ty.id], 22), el('span', {}, ty.name)));
-    }
-    gal.appendChild(row);
+    gal.appendChild(el('div', { class: 'tg-row' }, ...tys.map(tbtn)));
   }
+  const upperT = CHART_TYPES.filter((x) => !chartInLevel(x.id, mode));
+  if (upperT.length) gal.appendChild(el('details', { class: 'tg-upper', open: upperT.some((x) => x.id === p.type) }, el('summary', {}, `De niveles superiores (${upperT.length})`),
+    ...[2, 3].filter((n) => upperT.some((x) => (CHART_LEVEL[x.id] || 2) === n)).flatMap((n) => [el('div', { class: 'tg-h' }, n === 2 ? 'Nivel medio: comparar y relacionar' : 'Nivel complejo: modelar y estructurar'), el('div', { class: 'tg-row' }, ...upperT.filter((x) => (CHART_LEVEL[x.id] || 2) === n).map(tbtn))])));
   const ty = getType(p.type);
   b.appendChild(el('details', { class: 'type-det', open: !p.enc || !Object.keys(p.enc).length }, el('summary', {}, el('span', {}, 'Tipo: '), el('strong', {}, ty.name)), el('p', { class: 'note' }, ty.desc), gal));
   // ---- variables
@@ -276,7 +283,7 @@ function optControl(E, p, t, id) {
     case 'waffleIcon': return optSelect(E, p, 'waffleIcon', 'Casillas', [['', 'Cuadrados'], ['circulo', 'Círculos'], ['persona', 'Personas'], ['casa', 'Viviendas'], ['arbol', 'Árboles']]);
     case 'pyrPct': return optCheck(E, p, 'pyrPct', 'En porcentaje de la población total');
     case 'radarNorm': return optCheck(E, p, 'radarNorm', 'Normalizar cada variable a 0–1', true);
-    case 'kpiShape': return optSelect(E, p, 'kpiShape', 'Forma', [['ring', 'Anillo'], ['bar', 'Cifra con barra']]);
+    case 'kpiShape': return optSelect(E, p, 'kpiShape', 'Forma', [['ring', 'Anillo'], ['bar', 'Cifra con barra'], ['plain', 'Solo la cifra']]);
     case 'kpiMax': return (p.enc && p.enc.vars && p.enc.vars.length) ? optNum(E, p, 'kpiMax', 'Valor que completa el anillo', { placeholder: 'el máximo' }) : null;
     case 'geoLevel': return el('div', {}, optSelect(E, p, 'geoLevel', 'Cartografía', [['dep-ba', 'Partidos de la provincia de Buenos Aires'], ['prov', 'Provincias de la Argentina'], ['dep', 'Departamentos de toda la Argentina'], ...PROVINCES().filter((x) => x !== 'BUENOS AIRES').map((pv) => [`dep-${pv}`, `Departamentos de ${pv.charAt(0) + pv.slice(1).toLowerCase()}`]), ...(E.project.geo ? [['custom', `Propia: ${E.project.geo.name}`]] : [])], { left: true }), el('div', { class: 'btn-row' }, el('button', { type: 'button', class: 'btn small', onclick: () => loadCustomGeo(E, p) }, E.project.geo ? 'Cambiar la cartografía propia…' : 'Usar una cartografía propia (GeoJSON)…')));
     case 'mapMode': return optSelect(E, p, 'mapMode', 'Representación', [['classes', 'Coroplético por clases'], ['continuous', 'Coroplético continuo'], ['symbols', 'Círculos proporcionales']]);

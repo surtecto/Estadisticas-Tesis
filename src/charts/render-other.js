@@ -302,8 +302,10 @@ export function kpi(ctx) {
       text(g, x, cy0 + ch * 0.45, valStr, { size: big, fill: ctx.c.ink, family: ctx.th.fontTitle, weight: 800 });
       wrapText(ctx.th.upperLabels ? String(it.l).toUpperCase() : it.l, ctx.th.sizes.label * 1.1, wv, ctx.th.font, 600, 2).forEach((l, q) => text(g, x, cy0 + ch * 0.45 + ctx.th.sizes.label * (1.6 + q * 1.2), l, { size: ctx.th.sizes.label * 1.1, fill: ctx.c.muted, family: ctx.th.font, weight: 600 }));
       const by = cy0 + ch * 0.78, bh = Math.max(ctx.lineW * 2.5, ch * 0.06);
-      svgEl('rect', { x, y: by, width: wv, height: bh, rx: bh / 2, fill: ctx.th.dark ? mixHex(ctx.c.bg, '#ffffff', 0.12) : ctx.c.grid }, g);
-      svgEl('rect', { x, y: by, width: wv * Math.max(0, Math.min(1, share)), height: bh, rx: bh / 2, fill: fillFor(ctx, col, 0, 'h'), filter: glowFilter(ctx) }, g);
+      // una cifra sola no tiene contra qué medirse: la barra llena no diría nada, así que no se dibuja
+      const showBar = shape !== 'plain' && !(n === 1 && !o.kpiMax && it.share == null);
+      if (showBar) svgEl('rect', { x, y: by, width: wv, height: bh, rx: bh / 2, fill: ctx.th.dark ? mixHex(ctx.c.bg, '#ffffff', 0.12) : ctx.c.grid }, g);
+      if (showBar) svgEl('rect', { x, y: by, width: wv * Math.max(0, Math.min(1, share)), height: bh, rx: bh / 2, fill: fillFor(ctx, col, 0, 'h'), filter: glowFilter(ctx) }, g);
     }
   });
 }

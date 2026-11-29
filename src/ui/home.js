@@ -9,6 +9,7 @@ import { pickFile, sheetConfigurator } from './importer.js';
 import { readTableFile, parsePasted } from '../data/parse.js';
 import { SAMPLES } from '../data/samples.js';
 import { MODELS } from './models.js';
+import { getMode, modeConfig, modeLabel, purposeForKind, hasMode } from '../stats/modes.js';
 import { folderStatus, chooseFolder, reconnectFolder, unlinkFolder, syncAll, setDeviceName, deviceName, importForeign } from '../folder.js';
 
 export function brandMark(size = 28) {
@@ -82,7 +83,7 @@ function projectSheet(app, p) {
       el('span', { class: 'ps-name' }, p.meta.name || 'Proyecto sin nombre'),
       p.meta.title ? el('span', { class: 'ps-title' }, p.meta.title) : null),
     el('dl', { class: 'rotulo' },
-      el('div', {}, el('dt', {}, 'Trabajo'), el('dd', {}, kindName(p.meta.kind) || '—')),
+      el('div', {}, el('dt', {}, hasMode(p) ? 'Modo' : 'Trabajo'), el('dd', { title: hasMode(p) ? `${kindName(p.meta.kind)} · ${modeLabel(getMode(p))}` : '' }, hasMode(p) ? modeLabel(getMode(p)) : kindName(p.meta.kind) || '—')),
       el('div', {}, el('dt', {}, 'Figuras · tablas'), el('dd', {}, `${p.figures.length} · ${p.tableCount}`)),
       el('div', {}, el('dt', {}, 'Autoría'), el('dd', {}, p.meta.author || '—')),
       el('div', {}, el('dt', {}, 'Últimos cambios'), el('dd', {}, relTime(p.updated)))),
@@ -123,27 +124,36 @@ async function openModel(app, m) {
 // ---------- asistente de proyecto nuevo ----------
 export async function renderWizard(app) {
   const root = prepareRoot();
-  const S = { step: 0, meta: defaultMeta({ name: '' }), src: null, table: null, sample: null, mediaId: 'tesis-a4', styleId: 'tesis' };
+  const S = { step: 0, meta: defaultMeta({ name: '' }), src: null, table: null, sample: null, mediaId: 'tesis-a4', styleId: 'tesis', mode: { level: 'media', discipline: 'general', purpose: 'tesis' }, modeTouched: false, formatTouched: false, generate: true };
+  const syncFormat = () => { if (S.formatTouched) return; const C = modeConfig(S.mode); S.mediaId = C.media; S.styleId = C.style; };
   root.appendChild(topBar('Proyecto nuevo', [el('button', { type: 'button', class: 'btn ghost', onclick: () => app.go('#/') }, 'Cancelar')]));
   const wrap = el('div', { class: 'wizard' });
   root.appendChild(wrap);
-  const steps = ['El trabajo', 'Los datos', 'La primera figura'];
+  const steps = ['El trabajo', 'El modo', 'Los datos', 'La primera figura'];
   const draw = () => {
     clear(wrap);
     wrap.appendChild(el('ol', { class: 'wiz-steps' }, ...steps.map((s, i) => el('li', { class: i === S.step ? 'on' : i < S.step ? 'done' : '' }, el('span', { class: 'n' }, String(i + 1)), s))));
     const box = el('section', { class: 'wiz-step' });
     wrap.appendChild(box);
     if (S.step === 0) stepMeta(box);
-    else if (S.step === 1) stepData(box);
+    else if (S.step === 1) stepMode(box);
+    else if (S.step === 2) stepData(box);
     else stepFigure(box);
   };
   const wfI = (k, label, ph = '', hint = '') => { const i = el('input', { type: 'text', value: S.meta[k] || '', placeholder: ph }); i.addEventListener('input', () => { S.meta[k] = i.value; }); return el('label', { class: 'wf' }, el('span', { class: 'wf-l' }, label), i, hint ? el('span', { class: 'wf-h' }, hint) : null); };
-  const wfS = (k, label, opts) => { const s = el('select', {}, ...opts.map(([v, l]) => el('option', { value: v, selected: S.meta[k] === v }, l))); s.addEventListener('change', () => { S.meta[k] = s.value; }); return el('label', { class: 'wf' }, el('span', { class: 'wf-l' }, label), s); };
+  const wfS = (k, label, opts) => { const s = el('select', {}, ...opts.map(([v, l]) => el('option', { value: v, selected: S.meta[k] === v }, l))); s.addEventListener('change', () => { S.meta[k] = s.value; if (k === 'kind' && !S.modeTouched) { S.mode.purpose = purposeForKind(s.value); syncFormat(); } }); return el('label', { class: 'wf' }, el('span', { class: 'wf-l' }, label), s); };
   function stepMeta(box) {
     const name = wfI('name', 'Nombre del proyecto', 'p. ej. Censos del Pago Gilense', 'Para reconocerlo en la planoteca.');
     box.append(el('h1', {}, 'El trabajo'), el('p', { class: 'wiz-lead' }, 'Estos datos van a la ficha metodológica y a la autoría de las figuras. Se pueden completar o cambiar después.'),
       el('div', { class: 'wf-grid' }, name, wfS('kind', 'Tipo de trabajo', WORK_KINDS), el('div', { class: 'span2' }, wfI('title', 'Título de la tesis o del trabajo')), wfI('author', 'Autoría'), wfI('institution', 'Institución'), wfI('director', 'Dirección'), wfI('year', 'Año'), wfS('license', 'Licencia de las figuras', LICENSES), wfS('decimal', 'Separador decimal en las figuras', [['comma', 'Coma (3,14 · uso argentino)'], ['dot', 'Punto (3.14 · revistas en inglés)']])),
-      el('div', { class: 'wiz-nav' }, el('span'), el('button', { type: 'button', class: 'btn primary big', onclick: () => { if (!S.meta.name.trim()) { name.querySelector('input').classList.add('invalid'); name.querySelector('input').focus(); return; } S.step = 1; draw(); } }, 'Seguir: los datos →')));
+      el('div', { class: 'wiz-nav' }, el('span'), el('button', { type: 'button', class: 'btn primary big', onclick: () => { if (!S.meta.name.trim()) { name.querySelector('input').classList.add('invalid'); name.querySelector('input').focus(); return; } S.step = 1; draw(); } }, 'Seguir: el modo →')));
+  }
+  async function stepMode(box) {
+    box.classList.add('wide');
+    const { modePicker } = await import('./modePanel.js');
+    box.append(el('h1', {}, 'El modo de trabajo'), el('p', { class: 'wiz-lead' }, 'Tres niveles de estadística, y cada uno se configura según la disciplina desde la que preguntás y el destino de la lectura. Define qué análisis y qué gráficos se proponen primero, cómo se redactan los resultados y el formato de las figuras. Se cambia cuando quieras.'),
+      modePicker(S.mode, () => { S.modeTouched = true; syncFormat(); }),
+      el('div', { class: 'wiz-nav' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.step = 0; draw(); } }, '← Volver'), el('button', { type: 'button', class: 'btn primary big', onclick: () => { syncFormat(); S.step = 2; draw(); } }, 'Seguir: los datos →')));
   }
   function stepData(box) {
     box.classList.add('wide');
@@ -154,29 +164,51 @@ export async function renderWizard(app) {
     const pickRow = el('div', { class: 'start-choice three' },
       el('button', { type: 'button', class: 'choice choice-file', onclick: async () => { const f = await pickFile(); if (!f) return; try { S.src = await readTableFile(f); S.sample = null; if (!S.meta.name) S.meta.name = f.name.replace(/\.[^.]+$/, ''); showSrc(); } catch (e) { msg.textContent = `No se pudo leer: ${e.message}`; msg.hidden = false; } } }, el('strong', {}, 'Un archivo'), el('span', {}, 'Excel, ODS, CSV o JSON')),
       el('button', { type: 'button', class: 'choice choice-paste', onclick: () => { clear(area); const ta = el('textarea', { rows: 8, class: 'paste-area', placeholder: 'Pegá aquí las celdas copiadas de la planilla, con el encabezado…' }); ta.addEventListener('paste', () => setTimeout(() => { const rows = parsePasted(ta.value); if (rows.length > 1) { S.src = { file: 'Datos pegados', sheets: [{ name: 'Pegado', rows }] }; showSrc(); } }, 30)); area.appendChild(ta); ta.focus(); } }, el('strong', {}, 'Pegar celdas'), el('span', {}, 'Copiadas de Excel o Google Sheets')),
-      el('button', { type: 'button', class: 'choice choice-later', onclick: () => { S.table = null; S.src = null; S.step = 2; draw(); } }, el('strong', {}, 'Más tarde'), el('span', {}, 'Empezar sin datos')));
+      el('button', { type: 'button', class: 'choice choice-later', onclick: () => { S.table = null; S.src = null; S.step = 3; draw(); } }, el('strong', {}, 'Más tarde'), el('span', {}, 'Empezar sin datos')));
     box.append(pickRow, msg, area);
     box.append(el('h2', {}, 'O una tabla de ejemplo'), el('div', { class: 'examples cols' }, ...SAMPLES.map((s) => el('button', { type: 'button', class: 'example', onclick: () => { S.table = s.build(); S.sample = s; S.src = null; clear(area); area.appendChild(el('p', { class: 'ok-note' }, `«${S.table.name}»: ${S.table.rows.length} filas y ${S.table.columns.length} columnas. ${s.source}`)); } }, el('strong', {}, s.name), el('span', {}, s.desc)))));
-    box.append(el('div', { class: 'wiz-nav' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.step = 0; draw(); } }, '← Volver'), el('button', { type: 'button', class: 'btn primary big', onclick: () => { if (!S.table) { msg.textContent = 'Elegí un archivo, pegá celdas o una tabla de ejemplo (o «Más tarde»).'; msg.hidden = false; return; } S.step = 2; draw(); } }, 'Seguir: la figura →')));
+    box.append(el('div', { class: 'wiz-nav' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.step = 1; draw(); } }, '← Volver'), el('button', { type: 'button', class: 'btn primary big', onclick: () => { if (!S.table) { msg.textContent = 'Elegí un archivo, pegá celdas o una tabla de ejemplo (o «Más tarde»).'; msg.hidden = false; return; } S.step = 3; draw(); } }, 'Seguir: la figura →')));
   }
   function stepFigure(box) {
     box.classList.add('wide');
     box.append(el('h1', {}, 'La primera figura'), el('p', { class: 'wiz-lead' }, 'Dónde se va a ver decide el tamaño, la resolución y el tamaño mínimo de los textos. El estilo se puede cambiar en cualquier momento.'));
     const ms = el('div', { class: 'media-pick' });
     for (const g of [...new Set(MEDIA.map((x) => x.group))]) {
-      ms.appendChild(el('div', { class: 'mp-group' }, el('span', { class: 'mp-h' }, g), ...MEDIA.filter((x) => x.group === g).map((x) => el('button', { type: 'button', class: `mp-item ${S.mediaId === x.id ? 'on' : ''}`, onclick: () => { S.mediaId = x.id; draw(); } }, x.name))));
+      ms.appendChild(el('div', { class: 'mp-group' }, el('span', { class: 'mp-h' }, g), ...MEDIA.filter((x) => x.group === g).map((x) => el('button', { type: 'button', class: `mp-item ${S.mediaId === x.id ? 'on' : ''}`, onclick: () => { S.mediaId = x.id; S.formatTouched = true; draw(); } }, x.name))));
     }
-    const sty = el('div', { class: 'styles wide' }, ...THEMES.map((t) => el('button', { type: 'button', class: `style-card ${S.styleId === t.id ? 'on' : ''}`, title: t.desc, onclick: () => { S.styleId = t.id; draw(); } }, el('span', { class: 'sc-sw', style: { background: t.bg } }), el('span', { class: 'sc-name', style: { fontFamily: FONTS[t.font] } }, t.name))));
-    box.append(el('h2', {}, 'Destino'), ms, el('h2', {}, 'Estilo'), sty);
+    const sty = el('div', { class: 'styles wide' }, ...THEMES.map((t) => el('button', { type: 'button', class: `style-card ${S.styleId === t.id ? 'on' : ''}`, title: t.desc, onclick: () => { S.styleId = t.id; S.formatTouched = true; draw(); } }, el('span', { class: 'sc-sw', style: { background: t.bg } }), el('span', { class: 'sc-name', style: { fontFamily: FONTS[t.font] } }, t.name))));
+    const MC = modeConfig(S.mode);
+    box.append(el('p', { class: 'ok-note' }, `Modo ${modeLabel(S.mode)}: se propone «${(MEDIA.find((x) => x.id === MC.media) || {}).name}» con el estilo «${(THEMES.find((x) => x.id === MC.style) || {}).name}». Podés elegir otros acá abajo.`));
+    box.append(el('h2', {}, 'Dónde se va a ver'), ms, el('h2', {}, 'Estilo'), sty);
+    if (S.table) {
+      const g = el('input', { type: 'checkbox', checked: S.generate });
+      g.addEventListener('change', () => { S.generate = g.checked; });
+      box.append(el('h2', {}, 'Estadísticas'), el('label', { class: 'check wiz-gen' }, g, el('span', {}, `Generar las estadísticas del nivel ${MC.level.adj} con «${S.table.name}»: la app arma los análisis y la primera lámina según el modo, y después se ajusta todo.`)));
+    }
     const go = el('button', { type: 'button', class: 'btn primary big' }, 'Crear el proyecto');
     go.addEventListener('click', async () => {
       go.disabled = true;
       try {
         S.meta.mediaId = S.mediaId; S.meta.styleId = S.styleId;
-        const p = await createProject(S.meta);
+        const p = await createProject(S.meta, { mode: { ...S.mode } });
         let t = null;
         if (S.table) t = await addTable(p.id, S.table);
         const panels = [];
+        if (t && S.generate) {
+          // plan del modo: análisis guardados y primera lámina
+          const { buildPlan } = await import('../stats/generate.js');
+          const { materializePlan } = await import('../stats/apply.js');
+          const { saveProject, getProject } = await import('../library.js');
+          const plan = buildPlan(t, S.mode, {}, p);
+          const res = await materializePlan(p.id, t, plan, { media: S.mediaId, style: S.styleId });
+          if (res.figures.length) {
+            const pr = await getProject(p.id);
+            pr.analyses = res.analyses; pr.activeFigureId = res.figures[0].id;
+            await saveProject(pr);
+            app.go(`#/p/${p.id}/${res.figures[0].id}`);
+            return;
+          }
+        }
         if (t) {
           const { defaultPanel } = await import('../charts/types.js');
           const { levelsOf, isCat, isNum } = await import('../data/table.js');
@@ -190,7 +222,7 @@ export async function renderWizard(app) {
         app.go(`#/p/${p.id}`);
       } catch (e) { app.toast(e.message, 'error'); go.disabled = false; }
     });
-    box.append(el('div', { class: 'wiz-nav' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.step = 1; draw(); } }, '← Volver'), go));
+    box.append(el('div', { class: 'wiz-nav' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.step = 2; draw(); } }, '← Volver'), go));
   }
   draw();
 }

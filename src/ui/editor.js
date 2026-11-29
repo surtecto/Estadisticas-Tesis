@@ -15,6 +15,7 @@ import { setFmt } from '../stats/report.js';
 import { registerProjectStyles } from '../figure/imageStyle.js';
 import { attachDirect, closePop } from './direct.js';
 import { PALETTES } from '../palette.js';
+import { getMode, modeLabel, modeConfig } from '../stats/modes.js';
 
 let E = null; // estado del editor abierto
 
@@ -79,6 +80,8 @@ function buildShell() {
   menu.append(
     el('span', { class: 'menu-label' }, 'Se guarda solo en esta computadora mientras trabajás'),
     item('Datos del proyecto…', editMeta),
+    item('Modo de trabajo (nivel, disciplina, destino)…', async () => { const { modeDialog } = await import('./modePanel.js'); modeDialog(E); }),
+    item('Generar estadísticas…', async () => { const { generateDialog } = await import('./modePanel.js'); generateDialog(E); }),
     item('Nueva figura en blanco', () => newFigure()),
     item('Duplicar esta figura', async () => { const f = await duplicateFigure(E.fig.id); E.figures = await listFigures(E.projectId); E.app.go(`#/p/${E.projectId}/${f.id}`); }),
     item('Eliminar esta figura…', removeFigure, 'danger'),
@@ -90,9 +93,10 @@ function buildShell() {
   );
   projBtn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
+  const modeBtn = el('button', { type: 'button', class: 'mode-chip', title: 'Modo de trabajo: nivel de estadística, disciplina y destino de la lectura', onclick: async () => { const { modeDialog } = await import('./modePanel.js'); modeDialog(E); } });
   const top = el('header', { class: 'topbar' },
     el('a', { class: 'brand', href: '#/', title: 'Volver a los proyectos' }, brandMark(26), el('span', { class: 'wordmark' }, 'Estadísticas-Tesis')),
-    crumbs, title, save, folder,
+    crumbs, title, modeBtn, save, folder,
     el('div', { class: 'topbar-tools' }, el('div', { class: 'tb-group', role: 'group', 'aria-label': 'Historial' }, undoB, redoB), el('div', { class: 'menu-wrap' }, projBtn, menu)));
   const tabs = el('div', { class: 'tabs', role: 'tablist' });
   const leftBody = el('div', { class: 'panel-body' });
@@ -103,7 +107,9 @@ function buildShell() {
   const rightBody = el('div', { class: 'panel-body' });
   const right = el('aside', { class: 'panel right' }, el('div', { class: 'tabs' }, el('span', { class: 'tab static' }, 'Figura')), rightBody);
   root.append(top, left, board, right);
-  Object.assign(E.$, { crumbs, title, save, folder, tabs, leftBody, viewTabs, boardBody, rightBody, undoB, redoB });
+  Object.assign(E.$, { crumbs, title, save, folder, tabs, leftBody, viewTabs, boardBody, rightBody, undoB, redoB, modeBtn });
+  E.renderMode = () => { const m = getMode(E.project), c = modeConfig(m); clear(modeBtn); modeBtn.append(el('span', { class: `mc-lv lv-${c.level.n}` }, c.level.name), el('span', { class: 'mc-rest' }, `${c.discipline.short} · ${c.purpose.short}`)); modeBtn.setAttribute('aria-label', `Modo de trabajo: ${modeLabel(m)}`); };
+  E.renderMode();
   document.onkeydown = (e) => {
     if (!E) return;
     const t = e.target;

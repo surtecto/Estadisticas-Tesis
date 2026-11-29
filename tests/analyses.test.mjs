@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { buildTable } from '../src/data/table.js';
 import { jsonToRows } from '../src/data/parse.js';
-import { ANALYSES } from '../src/stats/analyses.js';
+import { ANALYSES, runAnalysis } from '../src/stats/analyses.js';
 const raw = jsonToRows(JSON.parse(readFileSync('node_modules/vega-datasets/data/penguins.json')));
 const t = buildTable(raw, { name: 'Pingüinos' });
 console.log(t.columns.map((c) => `${c.name}:${c.type}`).join(' | '), t.rows.length);
@@ -15,7 +15,8 @@ const P = {
 };
 for (const a of ANALYSES) {
   try {
-    const r = a.run(t, P[a.id] || {});
+    const r = runAnalysis(a.id, t, P[a.id] || {});
+    const pl = r.blocks.find((b) => b.type === 'plain'); if (pl) console.log('   LLANO:', pl.text);
     const apa = r.blocks.find((b) => b.type === 'apa');
     const w = r.blocks.filter((b) => b.type === 'warn').map((b) => b.text);
     console.log('✓', a.id, r.blocks.length, apa ? apa.text.slice(0, 200) : '', w.length ? 'AVISO: ' + w.join(' / ') : '');

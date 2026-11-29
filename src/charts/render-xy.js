@@ -6,7 +6,7 @@ import { pnorm, qnorm } from '../stats/dist.js';
 import { num1, pcell } from '../stats/report.js';
 import { levelsOf, getCol, isNum } from '../data/table.js';
 import {
-  d3, text, textWidth, enc, valOf, groupAgg, levelsIn, niceLinear, layoutPlot, drawGridY, drawGridX, axisLeft, axisBottom,
+  d3, text, textWidth, fitText, enc, valOf, groupAgg, levelsIn, niceLinear, layoutPlot, drawGridY, drawGridX, axisLeft, axisBottom,
   colorScale, singleColor, fillFor, glowFilter, makeFormat, timeValue, measureLegend, drawLegend, wrapText,
 } from './core.js';
 
@@ -119,7 +119,8 @@ export function bar(ctx) {
     : layoutPlot(ctx, box, { xBand: true, xLabels: xl, yTicks: vt, yLabels: vt.map((v) => vf(v, vt[1] - vt[0])), yTitle: vTitle, xTitle: xAxisTitle(ctx, ex) });
   const inner = L.inner;
   const band = d3.scaleBand().domain(xl).range(horiz ? [inner.y, inner.y + inner.h] : [inner.x, inner.x + inner.w]).paddingInner(ctx.th.barGap).paddingOuter(ctx.th.barGap / 2);
-  const sv = sv0.copy().range(horiz ? [inner.x, inner.x + inner.w] : [inner.y + inner.h, inner.y]);
+  const padV = horiz && o.showValues && stack !== 'percent' && stack !== 'stack' ? textWidth(vf(hi) + (pctAxis ? ' %' : ''), ctx.th.sizes.label, ctx.th.font) + 4 : 0;
+  const sv = sv0.copy().range(horiz ? [inner.x, inner.x + inner.w - padV] : [inner.y + inner.h, inner.y]);
   if (horiz) drawGridX({ ...ctx, th: { ...ctx.th, gridX: ctx.th.gridY } }, g, sv, inner, vt); else drawGridY(ctx, g, sv, inner, vt);
   const sub = d3.scaleBand().domain(cl).range([0, band.bandwidth()]).paddingInner(cl.length > 1 && stack === 'group' ? 0.08 : 0);
   const rad = ctx.th.barRadius;
@@ -207,7 +208,9 @@ export function dot(ctx) {
   const L = layoutPlot(ctx, box, { yBand: true, yLabels: xl, xTicks: vt, yTitle: '', xTitle: yAxisTitle(ctx, ey, agg) });
   const inner = L.inner;
   const band = d3.scaleBand().domain(xl).range([inner.y, inner.y + inner.h]).padding(0.3);
-  const sv = sv0.copy().range([inner.x, inner.x + inner.w]);
+  // con los valores escritos, se reserva lugar a la derecha para el rótulo del mayor
+  const padV = o.showValues ? textWidth(vf(Math.max(...vals)), ctx.th.sizes.label, ctx.th.font) + ctx.pointR * 1.35 + 5 : 0;
+  const sv = sv0.copy().range([inner.x, inner.x + inner.w - padV]);
   drawGridX({ ...ctx, th: { ...ctx.th, gridX: true } }, g, sv, inner, vt);
   const r = ctx.pointR * 1.35;
   const fmt = fmtV(ctx);
@@ -464,7 +467,8 @@ function boxLike(ctx, violin) {
   if (shown.length && !horiz) { const sp = Math.min(inner.h * 0.4, shown.length * ctx.th.sizes.label * 1.9 + ctx.th.sizes.label * 0.6); inner.y += sp; inner.h -= sp; }
   const band = d3.scaleBand().domain(xl).range(horiz ? [inner.y, inner.y + inner.h] : [inner.x, inner.x + inner.w]).padding(0.28);
   const sub = d3.scaleBand().domain(cl).range([0, band.bandwidth()]).padding(cl.length > 1 ? 0.18 : 0);
-  const sv = sv0.copy().range(horiz ? [inner.x, inner.x + inner.w] : [inner.y + inner.h, inner.y]);
+  const padV = horiz && o.showValues && stack !== 'percent' && stack !== 'stack' ? textWidth(vf(hi) + (pctAxis ? ' %' : ''), ctx.th.sizes.label, ctx.th.font) + 4 : 0;
+  const sv = sv0.copy().range(horiz ? [inner.x, inner.x + inner.w - padV] : [inner.y + inner.h, inner.y]);
   if (horiz) drawGridX({ ...ctx, th: { ...ctx.th, gridX: ctx.th.gridY } }, g, sv, inner, vt); else drawGridY(ctx, g, sv, inner, vt);
   const fmt = fmtV(ctx);
   groups.forEach((gq, gi) => {
@@ -771,7 +775,8 @@ function lineArea(ctx, isArea) {
         if (!moved) break;
       }
       labs.forEach((q) => { q.p = [q.x, q.y]; if (Math.abs(q.y - q.y0) > 1) svgEl('line', { x1: q.x + ctx.pointR, x2: q.x + ctx.pointR * 2, y1: q.y0, y2: q.y, stroke: ctx.c.grid, 'stroke-width': ctx.hair }, g); });
-      labs.forEach((q) => text(g, q.p[0] + ctx.pointR * 2 + 1, q.p[1], q.c, { size: ctx.th.sizes.label, fill: ctx.c.ink, family: ctx.th.font, baseline: 'central', weight: o.highlight === q.c ? 700 : 400 }));
+      // el nombre no pasa del borde del panel: si es más largo que el margen reservado, se corta con puntos suspensivos
+      labs.forEach((q) => { const x0 = q.p[0] + ctx.pointR * 2 + 1; text(g, x0, q.p[1], fitText(q.c, ctx.th.sizes.label, Math.max(12, ctx.panelBox.x + ctx.panelBox.w - x0), ctx.th.font, o.highlight === q.c ? 700 : 400), { size: ctx.th.sizes.label, fill: ctx.c.ink, family: ctx.th.font, baseline: 'central', weight: o.highlight === q.c ? 700 : 400 }); });
     }
   }
   refLines(ctx, g, sy, inner);
@@ -946,7 +951,15 @@ export function biplot(ctx) {
     const id = `${ctx.uid}-arr`;
     if (!ctx.defs.querySelector(`#${CSS.escape(id)}`)) { const m = svgEl('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto' }, ctx.defs); svgEl('path', { d: 'M0,0L10,5L0,10z', fill: ctx.c.ink }, m); }
     svgEl('line', { x1: sx(0), y1: sy(0), x2, y2, stroke: ctx.c.ink, 'stroke-width': ctx.lineW, 'marker-end': `url(#${id})` }, g);
-    text(g, x2 + (l0 >= 0 ? 2 : -2), y2 + (l1 >= 0 ? -2 : ctx.th.sizes.label), res.names[j], { size: ctx.th.sizes.label, fill: ctx.c.ink, family: ctx.th.font, anchor: l0 >= 0 ? 'start' : 'end', weight: 600 });
+    {
+      // el nombre de la variable no se sale del panel: si no entra hacia el lado de la flecha, se apoya en el borde
+      const tw = textWidth(res.names[j], ctx.th.sizes.label, ctx.th.font, 600), pb = ctx.panelBox;
+      let lx = x2 + (l0 >= 0 ? 2 : -2), an = l0 >= 0 ? 'start' : 'end';
+      if (an === 'end' && lx - tw < inner.x + 2) { lx = inner.x + 2; an = 'start'; }
+      if (an === 'start' && lx + tw > pb.x + pb.w) { lx = pb.x + pb.w; an = 'end'; }
+      void pb;
+      text(g, lx, y2 + (l1 >= 0 ? -2 : ctx.th.sizes.label), res.names[j], { size: ctx.th.sizes.label, fill: ctx.c.ink, family: ctx.th.font, anchor: an, weight: 600 });
+    }
   });
   axisLeft(ctx, g, sy, inner, { ticks: t, title: yT });
   axisBottom(ctx, g, sx, inner, { ticks: t, title: xT });

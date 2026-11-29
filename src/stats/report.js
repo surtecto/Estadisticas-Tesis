@@ -5,7 +5,9 @@ export function setFmt(o) { Object.assign(fmtCfg, o || {}); }
 
 export function num(x, d = 2) {
   if (x == null || !Number.isFinite(x)) return '—';
-  let s = Math.abs(x) >= 1e6 ? x.toExponential(2) : x.toFixed(d);
+  // los números grandes (población, superficie, montos) se escriben enteros y con separador de miles; la notación
+  // exponencial queda para lo que ya no se puede leer de otro modo
+  let s = Math.abs(x) >= 1e15 ? x.toExponential(2) : Math.abs(x) >= 1e6 ? x.toFixed(0) : x.toFixed(d);
   if (s === '-0' || /^-0[.,]0+$/.test(s)) s = s.slice(1);
   if (fmtCfg.comma) {
     // separador de miles con punto solo en enteros grandes

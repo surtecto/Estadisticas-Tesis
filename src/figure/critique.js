@@ -7,6 +7,7 @@ import { paletteDiagnostics, grayDiagnostics, paletteColors, getPalette } from '
 import { getType } from '../charts/types.js';
 import { levelsOf, getCol, isNum, filteredRows, colIndex } from '../data/table.js';
 
+import { getMode, modeConfig } from '../stats/modes.js';
 export function legibility(fig) {
   const { th, s, m } = scaledTheme(fig);
   const out = [];
@@ -76,6 +77,12 @@ export function questions(fig, tables, project) {
   }
   if (!fig.caption || !fig.caption.source) add('warn', 'Falta la fuente de los datos en el epígrafe.');
   if (m.kind === 'print' && fig.style === 'neon') add('warn', 'El estilo neón está pensado para pantalla: en papel se empasta y gasta tinta.');
+  // la disciplina y el nivel del modo de trabajo le hacen sus propias preguntas a la figura
+  if (project) {
+    const MC = modeConfig(getMode(project));
+    add('info', `Nivel ${MC.level.adj} (${MC.level.verb.toLowerCase()}): ${MC.level.limit}`);
+    for (const c of MC.cautions) add('reflect', c);
+  }
   add('reflect', '¿Qué afirma esta figura en una oración? Si el título no lo dice, ¿lo dice el texto que la acompaña?');
   add('reflect', '¿Qué casos, lugares o categorías quedaron afuera del gráfico, y quién decidió esas categorías?');
   add('reflect', '¿Quién va a mirar la figura y con cuánto tiempo? Una lámina de tesis se estudia; una diapositiva se mira tres segundos.');
@@ -90,6 +97,7 @@ export function methodsNote(fig, tables, project) {
     const src = t.source || {};
     parts.push(`Datos: «${t.name}» (${t.rows.length} casos, ${t.columns.length} variables${src.file ? `; archivo ${src.file}${src.sheet ? `, hoja ${src.sheet}` : ''}` : ''})${src.citation ? `. ${src.citation}` : ''}.`);
   }
+  if (project && project.mode) { const MC = modeConfig(getMode(project)); parts.push(`Nivel de análisis: ${MC.level.adj} (${MC.level.verb.toLowerCase()}), con las convenciones de ${MC.discipline.name.toLowerCase()}.`); }
   parts.push('Gráficos y análisis elaborados con Estadísticas-Tesis (Addesso, 2026), aplicación web de código abierto; las pruebas estadísticas fueron verificadas contra SciPy y statsmodels.');
   return parts.join(' ');
 }

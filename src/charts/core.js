@@ -239,6 +239,7 @@ export function layoutPlot(ctx, box, { y, x, yTitle, xTitle, xBand = null, yBand
   const w0 = box.w - left - right;
   // rótulos del eje x: horizontales, en dos líneas o inclinados
   let xRot = 0, xLines = 1, xlH = tick * 1.25;
+  ctx._xRotMax = 0;
   const xl = xLabels || (xTicks || []).map((v, i, a) => xfmt(v, a.length > 1 ? a[1] - a[0] : null));
   if (xBand && xl.length) {
     const slot = w0 / xl.length;
@@ -247,7 +248,7 @@ export function layoutPlot(ctx, box, { y, x, yTitle, xTitle, xBand = null, yBand
       const wrapped = xl.map((s) => wrapText(s, tick, slot * 0.95, th.font, 400, 3));
       const fits = wrapped.every((ls) => ls.every((l) => textWidth(l, tick, th.font) <= slot * 0.98));
       if (fits && Math.max(...wrapped.map((l) => l.length)) <= 3) { xLines = Math.max(...wrapped.map((l) => l.length)); xlH = tick * 1.2 * xLines + tick * 0.1; }
-      else { xRot = -40; xlH = Math.min(maxW, box.h * 0.35) * Math.sin(Math.PI * 40 / 180) + tick * 1.2; }
+      else { xRot = -40; ctx._xRotMax = Math.min(maxW, box.h * 0.35); xlH = ctx._xRotMax * Math.sin(Math.PI * 40 / 180) + tick * 1.2; }
     }
   }
   bottom = (xl.length ? xlH + tl + tick * 0.35 : 0) + (xTitle ? fs.axis * 1.6 : 0);
@@ -277,6 +278,14 @@ export function axisLeft(ctx, g, sy, inner, { ticks = null, labels = null, title
     const yy = band ? sy(v) + sy.bandwidth() / 2 : sy(v);
     if (th.axisLineY && !band) svgEl('line', { x1: xx - tl, x2: xx, y1: yy, y2: yy, stroke: ctx.c.axis, 'stroke-width': ctx.axisW }, g);
     const lab = labels ? labels[i] : band ? v : f(v, vals.length > 1 ? vals[1] - vals[0] : null);
+    // un nombre de categoría más ancho que el margen va en dos líneas si la banda lo permite; si no, se corta
+    const avail = band ? Math.max(12, xx - tl - tick * 0.35 - ctx.panelBox.x - (title ? th.sizes.axis * 1.5 : 0)) : Infinity;
+    if (band && textWidth(String(lab), tick, th.font) > avail) {
+      const ls = wrapText(String(lab), tick, avail, th.font, 400, 2);
+      if (ls.length === 2 && sy.bandwidth() >= tick * 2.25 && ls.every((l) => textWidth(l, tick, th.font) <= avail * 1.02)) ls.forEach((l, k) => text(g, xx - tl - tick * 0.35, yy + (k ? 0.58 : -0.58) * tick, l, { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'end', baseline: 'central' }));
+      else text(g, xx - tl - tick * 0.35, yy, fitText(String(lab), tick, avail, th.font), { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'end', baseline: 'central' });
+      return;
+    }
     text(g, xx - tl - tick * 0.35, yy, lab, { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'end', baseline: 'central', axis: band ? null : 'y' });
   });
   if (title) text(g, ctx.panelBox.x + th.sizes.axis * 0.85, inner.y + inner.h / 2, fitText(title, th.sizes.axis, inner.h * 1.04, th.font, 600), { size: th.sizes.axis, fill: ctx.c.ink, family: th.font, anchor: 'middle', baseline: 'central', rotate: -90, weight: 600, edit: band && ctx.panel.type === 'bar' && ctx.opt.orientation === 'h' ? 'opt.xTitle' : 'opt.yTitle' });
@@ -302,7 +311,7 @@ export function axisBottom(ctx, g, sx, inner, { ticks = null, labels = null, tit
     const xx = band ? sx(v) + sx.bandwidth() / 2 : sx(v);
     if (!band && th.ticksOut) svgEl('line', { x1: xx, x2: xx, y1: yy, y2: yy + tl, stroke: ctx.c.axis, 'stroke-width': ctx.axisW }, g);
     const lab = labs ? labs[i] : band ? v : time ? tfmt(v) : f(v, vals.length > 1 ? vals[1] - vals[0] : null);
-    if (rot) text(g, xx, yy + tl + tick * 0.4, lab, { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'end', baseline: 'hanging', rotate: rot });
+    if (rot) text(g, xx, yy + tl + tick * 0.4, ctx._xRotMax ? fitText(String(lab), tick, ctx._xRotMax, th.font) : lab, { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'end', baseline: 'hanging', rotate: rot });
     else if (lines > 1) multiline(g, xx, yy + tl + tick, wrapText(lab, tick, (band ? sx.step() : inner.w / vals.length) * 0.95, th.font, 400, lines), { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'middle' });
     else text(g, xx, yy + tl + tick * 1.05, lab, { size: tick, fill: ctx.c.muted, family: th.font, anchor: 'middle', axis: band ? null : 'x' });
   });

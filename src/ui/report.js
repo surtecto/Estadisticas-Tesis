@@ -7,6 +7,7 @@ import { listFigures } from '../library.js';
 import { rasterize } from '../figure/export.js';
 import { methodsNote } from '../figure/critique.js';
 import { canvasToPng } from '../figure/raster.js';
+import { getMode, modeConfig, modeLabel } from '../stats/modes.js';
 
 const FONT = 'Times New Roman';
 const run = (text, o = {}) => new TextRun({ text: String(text ?? ''), font: FONT, size: o.size || 24, bold: o.bold, italics: o.italics });
@@ -57,13 +58,36 @@ async function buildReport(E, results, figs) {
   kids.push(para([run(m.title || m.name || 'Informe estadístico', { bold: true, size: 28 })], { align: AlignmentType.CENTER, after: 120 }));
   kids.push(para([run([m.author, m.institution, m.year].filter(Boolean).join(' · '), { size: 22 })], { align: AlignmentType.CENTER, after: 360 }));
   let nT = 0, nF = 0;
+  // el destino del modo decide el cuerpo del informe: con lectura llana, las pruebas y los supuestos pasan a un anexo técnico
+  const MC = modeConfig(getMode(E.project));
+  const lang = MC.lang, resumido = MC.detail === 'resumido';
+  const annex = [];
+  kids.push(para([run(`Modo de análisis: ${modeLabel(getMode(E.project))}. ${MC.level.limit}`, { italics: true, size: 20 })], { after: 240 }));
   if (results.length) kids.push(para([run('Resultados', { bold: true, size: 26 })], { heading: HeadingLevel.HEADING_1, after: 200 }));
   for (const r of results) {
     kids.push(para([run(r.res.title, { bold: true })], { after: 120, keepNext: true }));
+    const hasPlain = r.res.blocks.some((x) => x.type === 'plain');
+    const tech = [];
     for (const b of r.res.blocks) {
+      const isTech = resumido && hasPlain && (b.role === 'supuesto' || b.role === 'prueba' || b.type === 'text' || (b.type === 'apa' && lang === 'llano'));
+      if (isTech) { tech.push(b); continue; }
       if (b.type === 'table') { nT++; kids.push(...apaTable(b, nT)); }
+      else if (b.type === 'plain') { if (lang !== 'apa') kids.push(para([run('En palabras simples. ', { bold: true }), run(b.text)], { after: 200 })); }
       else if (b.type === 'apa' || b.type === 'text') kids.push(para([run(b.text)], { after: 200 }));
       else if (b.type === 'warn') kids.push(para([run(b.text, { italics: true, size: 22 })], { after: 160 }));
+    }
+    if (tech.length) annex.push({ title: r.res.title, blocks: tech });
+  }
+  if (MC.cautions.length && results.length) {
+    kids.push(para([run(`Cautelas de lectura (${MC.discipline.name})`, { bold: true })], { after: 120, keepNext: true }));
+    for (const c of MC.cautions) kids.push(para([run(`• ${c}`)], { after: 100 }));
+  }
+  const annexKids = [];
+  if (annex.length) {
+    annexKids.push(para([run('Anexo técnico: pruebas y supuestos', { bold: true, size: 26 })], { heading: HeadingLevel.HEADING_1, after: 200 }));
+    for (const a of annex) {
+      annexKids.push(para([run(a.title, { bold: true })], { after: 120, keepNext: true }));
+      for (const b of a.blocks) { if (b.type === 'table') { nT++; annexKids.push(...apaTable(b, nT)); } else annexKids.push(para([run(b.text)], { after: 200 })); }
     }
   }
   if (figs.length) kids.push(para([run('Figuras', { bold: true, size: 26 })], { heading: HeadingLevel.HEADING_1, after: 200 }));
@@ -85,6 +109,7 @@ async function buildReport(E, results, figs) {
   }
   kids.push(para([run('Ficha metodológica', { bold: true, size: 26 })], { heading: HeadingLevel.HEADING_1, after: 200 }));
   kids.push(para([run(methodsNote(E.fig, E.tables, E.project))]));
+  kids.push(...annexKids);
   const doc = new Document({ creator: m.author || 'Estadísticas-Tesis', title: m.title || m.name || 'Informe', styles: { default: { document: { run: { font: FONT, size: 24 } } } }, sections: [{ properties: { page: { margin: { top: 1418, bottom: 1418, left: 1701, right: 1418 } } }, children: kids }] });
   return Packer.toBlob(doc);
 }

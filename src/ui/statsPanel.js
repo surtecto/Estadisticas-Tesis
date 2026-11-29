@@ -1,7 +1,8 @@
 // Pestaña Estadística: asistente para elegir la prueba, análisis con sus parámetros y la vista de resultados
 // (tablas APA, texto para la tesis, supuestos, preguntas), con copia a Word y paso directo al gráfico.
 import { el, clear, uid } from '../util.js';
-import { ANALYSES, getAnalysis, suggestAnalysis } from '../stats/analyses.js';
+import { ANALYSES, getAnalysis, suggestAnalysis, runAnalysis } from '../stats/analyses.js';
+import { getMode, modeConfig, modeLabel, analysisInLevel, recommendedAnalyses, ANALYSIS_LEVEL } from '../stats/modes.js';
 import { levelsOf, getCol, isNum, isCat } from '../data/table.js';
 import { blockToTSV, blockToHTML } from '../stats/report.js';
 import { defaultPanel, getType } from '../charts/types.js';
@@ -14,8 +15,15 @@ export function renderStatsPanel(E, b) {
   const F = E.statForm;
   if (!E.tables[F.tableId]) F.tableId = E.tableOrder[0];
   const t = E.tables[F.tableId];
+  // ---- modo y generador
+  const mode = getMode(E.project), MC = modeConfig(mode);
+  b.appendChild(el('div', { class: 'gen-box' },
+    el('div', { class: 'gb-head' }, el('span', { class: `mc-lv lv-${MC.level.n}` }, MC.level.name), el('strong', {}, MC.level.verb), el('button', { type: 'button', class: 'linklike', onclick: async () => { const { modeDialog } = await import('./modePanel.js'); modeDialog(E); } }, 'cambiar')),
+    el('p', {}, MC.lead),
+    el('button', { type: 'button', class: 'btn primary', onclick: async () => { const { generateDialog } = await import('./modePanel.js'); generateDialog(E, { tableId: F.tableId }); } }, 'Generar estadísticas…'),
+    el('p', { class: 'note' }, `${MC.discipline.name} · ${MC.purpose.name}. La app propone un plan de análisis y gráficos para la tabla; vos elegís qué entra.`)));
   // ---- asistente
-  const asis = el('details', { class: 'sec asis', open: !E.results.length },
+  const asis = el('details', { class: 'sec asis', open: false },
     el('summary', {}, '¿Qué prueba uso? Elegí las variables y te digo'));
   const picks = new Set();
   const chips = el('div', { class: 'chips' }, ...t.columns.filter((c) => c.type !== 'text' && c.type !== 'id').map((c) => { const i = el('input', { type: 'checkbox' }); i.addEventListener('change', () => { if (i.checked) picks.add(c.key); else picks.delete(c.key); upd(); }); return el('label', { class: 'chip' }, i, el('span', { class: `tdot t-${c.type}` }), c.name); }));
@@ -32,10 +40,16 @@ export function renderStatsPanel(E, b) {
   // ---- análisis
   const tsel = el('select', {}, ...E.tableOrder.map((id) => el('option', { value: id, selected: id === F.tableId }, E.tables[id].name)));
   tsel.addEventListener('change', () => { F.tableId = tsel.value; F.params = {}; E.renderLeft(); });
-  const asel = el('select', {}, ...groups.map((g) => el('optgroup', { label: g }, ...ANALYSES.filter((a) => a.group === g).map((a) => el('option', { value: a.id, selected: a.id === F.aid }, a.name)))));
+  // los análisis del nivel (y de los anteriores) por familia; los de niveles superiores quedan al final, no escondidos
+  const rec = new Set(recommendedAnalyses(mode));
+  const inLv = (a) => analysisInLevel(a.id, mode) || a.id === F.aid;
+  const optA = (a) => el('option', { value: a.id, selected: a.id === F.aid }, `${a.name}${rec.has(a.id) ? '  ★' : ''}`);
+  const upper = ANALYSES.filter((a) => !inLv(a));
+  const asel = el('select', {}, ...groups.filter((g) => ANALYSES.some((a) => a.group === g && inLv(a))).map((g) => el('optgroup', { label: g }, ...ANALYSES.filter((a) => a.group === g && inLv(a)).map(optA))),
+    ...(upper.length ? [el('optgroup', { label: 'De niveles superiores' }, ...upper.map((a) => el('option', { value: a.id }, `${a.name} (nivel ${ANALYSIS_LEVEL[a.id] === 3 ? 'complejo' : 'medio'})`)))] : []));
   asel.addEventListener('change', () => { F.aid = asel.value; F.params = keepCompatible(F.params, getAnalysis(F.aid)); E.renderLeft(); });
   const A = getAnalysis(F.aid);
-  b.append(el('div', { class: 'field' }, el('label', {}, 'Tabla'), tsel), el('div', { class: 'field' }, el('label', {}, 'Análisis'), asel), el('p', { class: 'note' }, A.desc));
+  b.append(el('h3', { class: 'panel-h' }, 'Un análisis a mano'), el('div', { class: 'field' }, el('label', {}, 'Tabla'), tsel), el('div', { class: 'field' }, el('label', {}, `Análisis (★ los que ${MC.discipline.short.toLowerCase()} usa primero en el nivel ${MC.level.adj})`), asel), el('p', { class: 'note' }, A.desc));
   for (const prm of A.params) b.appendChild(paramField(E, t, F, prm));
   b.appendChild(el('div', { class: 'btn-row' }, el('button', { type: 'button', class: 'btn primary', onclick: () => run(E) }, 'Calcular')));
   if (E.results.length) b.appendChild(el('p', { class: 'note' }, `${E.results.length} resultado${E.results.length > 1 ? 's' : ''} en la mesa («Resultados»). Se guardan con el proyecto y se recalculan si cambian los datos.`));
@@ -113,7 +127,7 @@ function compute(E, rec) {
   const t = E.tables[rec.tableId];
   const A = getAnalysis(rec.aid);
   if (!t || !A) return { ...rec, res: { title: A ? A.name : 'Análisis', blocks: [{ type: 'warn', text: 'La tabla de este análisis ya no está en el proyecto.' }] } };
-  try { return { ...rec, res: A.run(t, rec.params) }; } catch (e) { console.error(e); return { ...rec, res: { title: A.name, blocks: [{ type: 'warn', text: `No se pudo calcular: ${e.message}` }] } }; }
+  try { return { ...rec, res: runAnalysis(rec.aid, t, rec.params) }; } catch (e) { console.error(e); return { ...rec, res: { title: A.name, blocks: [{ type: 'warn', text: `No se pudo calcular: ${e.message}` }] } }; }
 }
 export function rerunSaved(E) {
   E.results = (E.project.analyses || []).map((a) => compute(E, a));
@@ -130,11 +144,13 @@ export function renderResultsView(E, b) {
     return;
   }
   const wrap = el('div', { class: 'results' });
-  wrap.appendChild(el('div', { class: 'res-top' }, el('span', { class: 'note' }, 'Los resultados se recalculan cuando cambian los datos.'), el('button', { type: 'button', class: 'btn small', onclick: async () => { const { reportDialog } = await import('./report.js'); reportDialog(E); } }, 'Informe en Word (.docx)…')));
-  E.results.forEach((r, i) => wrap.appendChild(resultCard(E, r, i)));
+  const MC = modeConfig(getMode(E.project));
+  wrap.appendChild(el('div', { class: 'res-top' }, el('span', { class: 'note' }, `Modo ${modeLabel(getMode(E.project))}: ${MC.lang === 'llano' ? 'lectura en palabras simples, con el detalle técnico plegado' : MC.lang === 'ambos' ? 'lectura llana y redacción para la tesis' : 'redacción para la tesis'}. Los resultados se recalculan cuando cambian los datos.`), el('button', { type: 'button', class: 'btn small', onclick: async () => { const { reportDialog } = await import('./report.js'); reportDialog(E); } }, 'Informe en Word (.docx)…')));
+  if (MC.cautions.length) wrap.appendChild(el('div', { class: 'questions disc-q' }, el('span', { class: 'q-tag' }, `${MC.discipline.name}: antes de leer cualquier cifra`), el('ul', {}, ...MC.cautions.map((c) => el('li', {}, c)))));
+  E.results.forEach((r, i) => wrap.appendChild(resultCard(E, r, i, MC)));
   b.appendChild(wrap);
 }
-function resultCard(E, r, i) {
+function resultCard(E, r, i, MC) {
   const t = E.tables[r.tableId];
   const card = el('article', { class: 'res-card' });
   const A = getAnalysis(r.aid);
@@ -143,7 +159,21 @@ function resultCard(E, r, i) {
       r.res.chart ? el('button', { type: 'button', class: 'btn small primary', title: 'Agrega a la figura un panel con el gráfico que corresponde a este análisis', onclick: () => chartFrom(E, r) }, 'Graficar') : null,
       el('button', { type: 'button', class: 'btn small', onclick: () => copyResult(E, r) }, 'Copiar para Word'),
       el('button', { type: 'button', class: 'icon ghost', title: 'Quitar este resultado', onclick: () => { E.results.splice(i, 1); E.project.analyses = (E.project.analyses || []).filter((a) => a.id !== r.id); E.saveProject(); E.renderBoard(); E.renderViewTabs(); } }, '×'))));
-  for (const bl of r.res.blocks) card.appendChild(blockEl(bl));
+  // el destino decide qué queda a la vista: en los resumidos, pruebas, supuestos y redacción APA van plegados
+  const tech = [];
+  const isTech = (bl) => MC && MC.detail === 'resumido' && (bl.role === 'supuesto' || bl.role === 'prueba' || bl.type === 'text' || (bl.type === 'apa' && MC.lang === 'llano'));
+  const hasPlain = r.res.blocks.some((bl) => bl.type === 'plain');
+  for (const bl of r.res.blocks) {
+    if (bl.type === 'plain' && MC && MC.lang === 'apa') continue;
+    if (isTech(bl) && hasPlain) { tech.push(bl); continue; }
+    if (bl.type === 'plain') { card.insertBefore(blockEl(bl), card.children[1] || null); continue; }
+    card.appendChild(blockEl(bl));
+  }
+  if (tech.length) {
+    const q = [...card.children].find((n) => n.classList && n.classList.contains('questions'));
+    const det = el('details', { class: 'res-tech' }, el('summary', {}, `Detalle técnico: ${tech.filter((x) => x.type === 'table').length} tabla${tech.filter((x) => x.type === 'table').length === 1 ? '' : 's'} de pruebas y supuestos${tech.some((x) => x.type === 'apa') ? ' y la redacción con formato APA' : ''}`), ...tech.map(blockEl));
+    if (q) card.insertBefore(det, q); else card.appendChild(det);
+  }
   return card;
 }
 function blockEl(bl) {
@@ -154,6 +184,7 @@ function blockEl(bl) {
     const p = el('p', { class: 'apa-text' }, bl.text);
     return el('div', { class: 'apa-box' }, el('span', { class: 'apa-tag' }, 'Para la tesis'), p, el('button', { type: 'button', class: 'btn small', onclick: () => copyText(bl.text) }, 'Copiar'));
   }
+  if (bl.type === 'plain') return el('div', { class: 'plain-box' }, el('span', { class: 'plain-tag' }, 'En palabras simples'), el('p', {}, bl.text), el('button', { type: 'button', class: 'btn small', onclick: () => copyText(bl.text) }, 'Copiar'));
   if (bl.type === 'warn') return el('p', { class: 'warn-note' }, bl.text);
   if (bl.type === 'questions') return el('div', { class: 'questions' }, el('span', { class: 'q-tag' }, 'Preguntas'), el('ul', {}, ...bl.items.map((q) => el('li', {}, q))));
   return el('p', { class: 'res-text' }, bl.text);

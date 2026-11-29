@@ -5,7 +5,7 @@ import { getTheme } from './themes.js';
 import { getMedia, mediaScale, minLinePt } from '../figure/media.js';
 import { filteredRows, levelsOf, colIndex, getCol, isNum } from '../data/table.js';
 import { paletteColors, getPalette, getRamp, rampColor } from '../palette.js';
-import { d3, text, textWidth, wrapText, measureLegend, drawLegend, colorScale, levelsIn } from './core.js';
+import { d3, text, textWidth, wrapText, measureLegend, drawLegend, colorScale, levelsIn, fitText } from './core.js';
 import * as XY from './render-xy.js';
 import * as OT from './render-other.js';
 import { getType } from './types.js';
@@ -85,7 +85,14 @@ export function renderFigure(fig, env) {
     if (letters || p.title) {
       const lt = letters ? String.fromCharCode(65 + i) : '';
       if (lt) text(g, box.x, box.y + th.sizes.letter, lt, { size: th.sizes.letter, fill: c.ink, family: th.fontTitle, weight: 800, edit: 'panel.title' });
-      if (p.title) text(g, box.x + (lt ? textWidth(lt, th.sizes.letter, th.fontTitle, 800) + th.sizes.panel * 0.6 : 0), box.y + th.sizes.letter, p.title, { size: th.sizes.panel, fill: c.ink, family: th.fontTitle, weight: 700, edit: 'panel.title' });
+      if (p.title) {
+        // un título largo se achica hasta un 18 % y, si aun así no entra, se corta con puntos suspensivos (el texto completo queda en el panel)
+        const off = lt ? textWidth(lt, th.sizes.letter, th.fontTitle, 800) + th.sizes.panel * 0.6 : 0;
+        const avail = Math.max(20, box.w - off);
+        const w0 = textWidth(p.title, th.sizes.panel, th.fontTitle, 700);
+        const ps = w0 > avail ? Math.max(th.sizes.panel * 0.82, (th.sizes.panel * avail) / w0) : th.sizes.panel;
+        text(g, box.x + off, box.y + th.sizes.letter, fitText(p.title, ps, avail, th.fontTitle, 700), { size: ps, fill: c.ink, family: th.fontTitle, weight: 700, edit: 'panel.title' });
+      }
       top = th.sizes.letter * 1.45;
     }
     if (th.panelBg && (p.type !== 'kpi')) svgEl('rect', { x: box.x, y: box.y + top, width: box.w, height: box.h - top, fill: gray ? toGrayHex(th.panelBg) : th.panelBg, rx: th.barRadius * 2 }, g);
