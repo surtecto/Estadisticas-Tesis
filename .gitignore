@@ -1,3 +1,4 @@
 node_modules/
 tests/out/
 tests/gallery.js
+tests/gallery2.js
