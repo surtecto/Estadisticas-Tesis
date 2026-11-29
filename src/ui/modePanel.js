@@ -11,6 +11,7 @@ import { formDialog } from './dialogs.js';
 import { buildPlan } from '../stats/generate.js';
 import { materializePlan } from '../stats/apply.js';
 import { listFigures } from '../library.js';
+import { passageHints } from '../stats/passage.js';
 
 const ico = (id, n = 16) => el('span', { class: 'ty-ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" stroke="currentColor" stroke-width="1.4">${TYPE_ICONS[id] || ''}</svg>` });
 // marca del nivel: una, dos o tres variables enlazadas
@@ -95,14 +96,17 @@ export async function modeDialog(E) {
 export async function generateDialog(E, { tableId = null } = {}) {
   if (!E.tableOrder.length) { E.toast('Primero agregá una tabla de datos.', 'warn'); E.setLeftTab('datos'); return; }
   const m = { ...getMode(E.project) };
-  const S = { tableId: tableId && E.tables[tableId] ? tableId : (E.activeTable && E.tables[E.activeTable] ? E.activeTable : E.tableOrder[0]), picks: {}, plan: null, layout: null, format: 'modo', off: new Set(), on: new Set() };
+  const S = { tableId: tableId && E.tables[tableId] ? tableId : (E.activeTable && E.tables[E.activeTable] ? E.activeTable : E.tableOrder[0]), picks: {}, plan: null, layout: null, format: 'modo', off: new Set(), on: new Set(), text: '', textOpen: false };
   const body = el('div', { class: 'gen' });
   const draw = () => {
     clear(body);
     const t = E.tables[S.tableId];
     const C = modeConfig(m);
     let plan;
-    try { plan = buildPlan(t, m, S.picks, E.project); } catch (e) { console.error(e); body.append(el('p', { class: 'warn-note' }, `No se pudo armar el plan: ${e.message}`)); return; }
+    // el texto que va a acompañar, si lo hay, elige la variable de interés y el grupo y pone primero lo que pide
+    const hint = S.text.trim() ? passageHints(S.text, t, E.project) : null;
+    const picks = hint ? { ...hint.picks, ...S.picks } : S.picks;
+    try { plan = buildPlan(t, m, picks, E.project, { boost: hint ? hint.boost : [] }); } catch (e) { console.error(e); body.append(el('p', { class: 'warn-note' }, `No se pudo armar el plan: ${e.message}`)); return; }
     // lo que la persona marcó o desmarcó se respeta mientras la pieza siga en el plan
     const keyOf = (it) => `${it.kind}|${it.aid || it.type}|${it.tag}|${it.title}`;
     for (const it of plan.items) { const k = keyOf(it); if (S.off.has(k)) it.on = false; else if (S.on.has(k)) it.on = true; }
@@ -149,7 +153,7 @@ export async function generateDialog(E, { tableId = null } = {}) {
       cb.addEventListener('change', () => { it.on = cb.checked; const k = keyOf(it); if (cb.checked) { S.on.add(k); S.off.delete(k); } else { S.off.add(k); S.on.delete(k); } upd(); });
       list.appendChild(el('li', { class: `plan-it plan-${it.kind === 'panel' ? 'chart' : 'analysis'}` }, el('label', {}, cb,
         it.kind === 'panel' ? ico(it.type, 18) : el('span', { class: 'plan-sigma', 'aria-hidden': 'true' }, 'Σ'),
-        el('span', { class: 'plan-txt' }, el('span', { class: 'plan-t' }, el('small', {}, it.kind === 'panel' ? 'Gráfico' : 'Análisis'), it.title, it.level < C.level.n ? el('span', { class: 'plan-lv' }, `nivel ${lvName[it.level]}`) : null), el('span', { class: 'plan-w' }, it.why)))));
+        el('span', { class: 'plan-txt' }, el('span', { class: 'plan-t' }, el('small', {}, it.kind === 'panel' ? 'Gráfico' : 'Análisis'), it.title, it.level < C.level.n ? el('span', { class: 'plan-lv' }, `nivel ${lvName[it.level]}`) : null, it.fromText ? el('span', { class: 'plan-lv plan-tx' }, 'lo pide el texto') : null), el('span', { class: 'plan-w' }, it.why)))));
     }
     upd();
     const maxNote = plan.items.filter((i) => i.kind === 'panel').length > C.maxPanels ? el('p', { class: 'note' }, `El destino «${C.purpose.name}» admite ${C.maxPanels} gráficos por ${C.layout === 'separadas' ? 'tanda' : 'lámina'}: van marcados los que la disciplina pone primero; el resto se puede sumar.`) : null;
@@ -159,7 +163,16 @@ export async function generateDialog(E, { tableId = null } = {}) {
     const md = getMedia(C.media), th = getTheme(C.style);
     const fsel = el('select', { disabled: S.layout === 'actual' }, ...[['modo', `El del destino: ${md.name} · «${th.name}»`], ['figura', `El de la figura abierta: ${getMedia(E.fig.media.profileId).name} · «${getTheme(E.fig.style).name}»`]].map(([v, l]) => el('option', { value: v, selected: S.format === v }, l)));
     fsel.addEventListener('change', () => { S.format = fsel.value; });
-    body.append(head, vars, ...(xsBox ? [xsBox] : []), el('p', { class: 'note gen-roles' }, `Lo que la app leyó de la tabla: ${roleBits.join(' · ')}.`),
+    const tta = el('textarea', { rows: 3, placeholder: 'Opcional: pegá el párrafo que estas estadísticas van a acompañar. La app toma de ahí la variable de interés y el grupo, y pone primero lo que el texto pide.' });
+    tta.value = S.text;
+    let tt = null;
+    tta.addEventListener('input', () => { clearTimeout(tt); tt = setTimeout(() => { S.text = tta.value; S.textOpen = true; const pos = tta.selectionStart; S.off.clear(); S.on.clear(); draw(); const n = body.querySelector('.gen-text textarea'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 600); });
+    const understood = hint && !hint.rd.empty ? [hint.rd.cols.length ? `variables: ${hint.rd.cols.map((o) => o.col.name).join(', ')}` : '', hint.rd.levels.length ? `valores: ${hint.rd.levels.map((l) => l.level).slice(0, 5).join(', ')}` : '', hint.rd.intents.length ? `intención: ${hint.rd.intents.slice(0, 2).map((i) => i.name.toLowerCase()).join(' y ')}` : ''].filter(Boolean).join(' · ') : '';
+    const textBox = el('details', { class: 'sec gen-text', open: S.textOpen || !!S.text }, el('summary', {}, 'El texto que van a acompañar (opcional)'), tta,
+      hint && !hint.rd.empty ? el('p', { class: 'note' }, understood ? `Leído en el texto: ${understood}.` : 'No reconocí en el texto variables de esta tabla.') : null,
+      hint && (hint.rd.absent || []).length ? el('p', { class: 'warn-note' }, `El texto habla de ${hint.rd.absent.map((a) => a.name).join(', ')} y esta tabla no tiene una columna que lo mida.`) : null);
+    textBox.addEventListener('toggle', () => { S.textOpen = textBox.open; });
+    body.append(head, vars, textBox, ...(xsBox ? [xsBox] : []), el('p', { class: 'note gen-roles' }, `Lo que la app leyó de la tabla: ${roleBits.join(' · ')}.`),
       ...(plan.notes.length ? [el('ul', { class: 'gen-notes' }, ...plan.notes.map((n) => el('li', {}, n)))] : []),
       el('div', { class: 'plan-head' }, el('h3', {}, plan.downgraded ? 'Plan (descriptivo)' : `Plan del nivel ${lvName[C.level.n]}`), count), list, ...(maxNote ? [maxNote] : []),
       el('div', { class: 'field-row gen-out' }, el('div', { class: 'field' }, el('label', {}, 'Dónde van los gráficos'), lay), el('div', { class: 'field' }, el('label', {}, 'Formato de las figuras'), fsel)),

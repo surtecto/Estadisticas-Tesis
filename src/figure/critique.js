@@ -8,6 +8,7 @@ import { getType } from '../charts/types.js';
 import { levelsOf, getCol, isNum, filteredRows, colIndex } from '../data/table.js';
 
 import { getMode, modeConfig } from '../stats/modes.js';
+import { passageGaps } from '../stats/passage.js';
 export function legibility(fig) {
   const { th, s, m } = scaledTheme(fig);
   const out = [];
@@ -77,6 +78,11 @@ export function questions(fig, tables, project) {
   }
   if (!fig.caption || !fig.caption.source) add('warn', 'Falta la fuente de los datos en el epígrafe.');
   if (m.kind === 'print' && fig.style === 'neon') add('warn', 'El estilo neón está pensado para pantalla: en papel se empasta y gasta tinta.');
+  // el texto que acompaña a cada panel: lo que nombra y el gráfico no muestra, y las cifras que no aparecen en los datos
+  (fig.panels || []).forEach((p, i) => {
+    if (!p.passage || !tables[p.tableId]) return;
+    for (const g of passageGaps(tables[p.tableId], p, project)) add(g.kind, `${fig.panels.length > 1 ? `Panel ${String.fromCharCode(65 + i)}. ` : ''}${g.text}`);
+  });
   // la disciplina y el nivel del modo de trabajo le hacen sus propias preguntas a la figura
   if (project) {
     const MC = modeConfig(getMode(project));

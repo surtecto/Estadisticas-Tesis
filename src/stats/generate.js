@@ -130,7 +130,8 @@ function minGroup(t, g, y, filter) {
 
 // ---------- el plan ----------
 // picks: { y: clave de la variable de interés, g: clave del grupo, xs: [claves explicativas] }
-export function buildPlan(t, mode, picks = {}, project = null) {
+export function buildPlan(t, mode, picks = {}, project = null, opts = {}) {
+  const boost = opts.boost || [];
   const C = modeConfig(mode);
   const R = tableRoles(t, project);
   const lvl = C.level.n;
@@ -335,7 +336,8 @@ export function buildPlan(t, mode, picks = {}, project = null) {
   // ---- prioridad de la disciplina y recorte del destino
   const order = (tag) => { const i = C.focus.indexOf(tag); return i < 0 ? 99 : i; };
   // en los niveles medio y complejo, lo propio del nivel va antes que lo descriptivo que se arrastra
-  const rank = (it) => (lvl > 1 && it.level < lvl && !['mapa', 'cambio'].includes(it.tag) ? 50 : 0) + order(it.tag) + (it.level > lvl ? 100 : 0);
+  const rank = (it) => (boost.includes(it.tag) ? -200 + boost.indexOf(it.tag) : 0) + (lvl > 1 && it.level < lvl && !['mapa', 'cambio'].includes(it.tag) ? 50 : 0) + order(it.tag) + (it.level > lvl ? 100 : 0);
+  for (const it of items) if (boost.includes(it.tag)) it.fromText = true;
   items.forEach((it, i) => { it._i = i; if (it.level == null) it.level = lvl; });
   // el nivel de cada pieza: las descriptivas son de nivel 1 aunque el modo sea más alto
   for (const it of items) if (['resumen', 'frecuencias', 'composicion', 'ranking', 'distribucion', 'promedios', 'cifras', 'evolucion'].includes(it.tag)) it.level = 1;
@@ -350,7 +352,7 @@ export function buildPlan(t, mode, picks = {}, project = null) {
   const has = (n) => items.some((it) => it.kind === 'analysis' && it.level >= n);
   if (lvl >= 2 && !has(2) && !R.weight) {
     // no hay con qué comparar: se ofrece el plan descriptivo y se dice por qué
-    const p1 = buildPlan(t, { ...mode, level: 'simple' }, picks, project);
+    const p1 = buildPlan(t, { ...mode, level: 'simple' }, picks, project, opts);
     p1.notes.unshift(`Con estas columnas no hay con qué armar el nivel ${C.level.adj}: para comparar hace falta una medida y un grupo, dos categorías o dos medidas. Se propone el plan descriptivo.`);
     p1.downgraded = true;
     return p1;

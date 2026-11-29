@@ -7,6 +7,7 @@ import { PROVINCES } from '../charts/geo.js';
 import { UNIT_SYSTEMS } from '../charts/core.js';
 import { scaledTheme } from '../charts/figure.js';
 import { getMode, modeConfig, chartInLevel, recommendedCharts, CHART_LEVEL } from '../stats/modes.js';
+import { passageGaps } from '../stats/passage.js';
 
 const LETTER = (i) => String.fromCharCode(65 + i);
 const ico = (paths, n) => el('span', { class: 'ty-ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="currentColor" stroke="currentColor" stroke-width="1.4">${paths || ''}</svg>` });
@@ -35,6 +36,20 @@ export function renderChartPanel(E, b) {
       el('button', { type: 'button', class: 'btn small', disabled: E.activePanel === fig.panels.length - 1, onclick: () => movePanel(E, 1) }, 'Después →'),
       el('button', { type: 'button', class: 'btn small', onclick: () => { fig.panels.splice(E.activePanel + 1, 0, { ...JSON.parse(JSON.stringify(p)), id: `P${Math.random().toString(36).slice(2, 8)}` }); E.activePanel++; E.changed('duplicar', { left: true }); } }, 'Duplicar'),
       el('button', { type: 'button', class: 'btn small danger', onclick: () => { fig.panels.splice(E.activePanel, 1); E.activePanel = Math.max(0, E.activePanel - 1); E.changed('quitar', { left: true }); } }, 'Quitar')));
+  }
+  // ---- el texto que este gráfico acompaña
+  {
+    const has = !!(p.passage && String(p.passage.text || '').trim());
+    const ta = el('textarea', { rows: has ? 4 : 3, placeholder: 'Pegá el párrafo que este gráfico va a acompañar y la app propone cómo tiene que ser.' });
+    ta.value = has ? p.passage.text : '';
+    ta.addEventListener('change', () => { if (has || ta.value.trim()) { p.passage = { text: ta.value }; E.changed('texto', { render: false }); } });
+    const open = async () => { const { passageDialog } = await import('./passagePanel.js'); passageDialog(E, { text: ta.value, tableId: p.tableId }); };
+    const gaps = has && E.tables[p.tableId] ? passageGaps(E.tables[p.tableId], p, E.project) : [];
+    b.appendChild(el('div', { class: 'psg-box' },
+      el('div', { class: 'gb-head' }, el('strong', {}, 'Del texto al gráfico'), has ? el('span', { class: 'psg-state' }, gaps.length ? `${gaps.length} aviso${gaps.length > 1 ? 's' : ''}` : 'texto y gráfico coinciden') : null),
+      ta,
+      ...(gaps.length ? [el('ul', { class: 'psg-gaps' }, ...gaps.map((g) => el('li', { class: g.kind }, g.text)))] : []),
+      el('button', { type: 'button', class: `btn ${has ? '' : 'primary'}`, onclick: open }, has ? 'Volver a leer el texto…' : 'Leer el texto y proponer el gráfico…')));
   }
   // ---- tabla
   const tsel = el('select', {}, ...E.tableOrder.map((id) => el('option', { value: id, selected: id === p.tableId }, E.tables[id].name)));

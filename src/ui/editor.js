@@ -81,6 +81,7 @@ function buildShell() {
     el('span', { class: 'menu-label' }, 'Se guarda solo en esta computadora mientras trabajás'),
     item('Datos del proyecto…', editMeta),
     item('Modo de trabajo (nivel, disciplina, destino)…', async () => { const { modeDialog } = await import('./modePanel.js'); modeDialog(E); }),
+    item('Del texto al gráfico…', async () => { const { passageDialog } = await import('./passagePanel.js'); passageDialog(E); }),
     item('Generar estadísticas…', async () => { const { generateDialog } = await import('./modePanel.js'); generateDialog(E); }),
     item('Nueva figura en blanco', () => newFigure()),
     item('Duplicar esta figura', async () => { const f = await duplicateFigure(E.fig.id); E.figures = await listFigures(E.projectId); E.app.go(`#/p/${E.projectId}/${f.id}`); }),
