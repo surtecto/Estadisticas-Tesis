@@ -63,7 +63,7 @@ export function renderFigure(fig, env) {
   // ---- pie (se mide primero; se dibuja al final con las notas reunidas)
   const footSize = th.sizes.caption * 0.92;
   const footReserve = (lines) => lines * footSize * 1.25 + footSize * 0.6;
-  const est = estimateFooter(fig, th, innerW, footSize, capMode);
+  const est = env._footLines || estimateFooter(fig, th, innerW, footSize, capMode);
   const footH = est ? footReserve(est) : 0;
   const area = { x: pad, y, w: innerW, h: H - y - pad - footH };
   // ---- paneles
@@ -74,12 +74,22 @@ export function renderFigure(fig, env) {
   { let cc = 0, rr = 0; for (const p of panels) { const sp = Math.min(cols, Math.max(1, p.span || 1)); if (cc + sp > cols) { cc = 0; rr++; } place.push({ col: cc, row: rr, span: sp }); cc += sp; if (cc >= cols) { cc = 0; rr++; } } }
   const rowsN = Math.max(1, place.length ? Math.max(...place.map((q) => q.row)) + 1 : 1);
   const gap = (fig.layout?.gap ?? 5) * PT * Math.max(1, s * 0.7);
-  const cw = (area.w - gap * (cols - 1)) / cols, ch = (area.h - gap * (rowsN - 1)) / rowsN;
+  const cw = (area.w - gap * (cols - 1)) / cols;
+  // alto de cada fila: el que fija la figura (layout.rows, pesos relativos) o, si no, las filas de solo cifras ocupan menos
+  const rowW = Array.from({ length: rowsN }, (_, r) => {
+    const given = Array.isArray(fig.layout?.rows) ? +fig.layout.rows[r] : NaN;
+    if (given > 0) return given;
+    const inRow = panels.filter((_, i) => place[i].row === r);
+    return rowsN > 1 && inRow.length && inRow.every((q) => q.type === 'kpi') ? 0.45 : 1;
+  });
+  const rowSum = rowW.reduce((a, b) => a + b, 0);
+  const rowH = rowW.map((w) => ((area.h - gap * (rowsN - 1)) * w) / rowSum);
+  const rowY = rowH.map((_, r) => area.y + rowH.slice(0, r).reduce((a, b) => a + b, 0) + gap * r);
   const letters = panels.length > 1 && fig.layout?.letters !== false;
   const env2 = { tables, project, gray, sim, comma, screen, th, s, m, c, defs, notes, warnings, svg };
   panels.forEach((p, i) => {
     const { col, row, span } = place[i];
-    const box = { x: area.x + col * (cw + gap), y: area.y + row * (ch + gap), w: cw * span + gap * (span - 1), h: ch };
+    const box = { x: area.x + col * (cw + gap), y: rowY[row], w: cw * span + gap * (span - 1), h: rowH[row] };
     const g = svgEl('g', { 'data-panel': p.id, 'data-box': [box.x, box.y, box.w, box.h].map((v) => v.toFixed(2)).join(',') }, root);
     let top = 0;
     if (letters || p.title) {
@@ -103,6 +113,9 @@ export function renderFigure(fig, env) {
   const autoNotes = fig.caption?.autoNotes !== false ? [...new Set(notes)] : [];
   const foot = footerText(fig, autoNotes, capMode);
   if (foot) {
+    // las notas automáticas se conocen recién después de dibujar: si ocupan más renglones que los reservados, se vuelve a armar la figura con el lugar justo
+    const needLines = foot.reduce((a, part) => a + wrapText(part.text, footSize, innerW - (part.label ? textWidth(part.label + ' ', footSize, th.font, 400) : 0), th.font, 400, 6).length, 0);
+    if (needLines > est && !env._footLines) return renderFigure(fig, { ...env, _footLines: needLines });
     let fy = H - pad - footH + footSize;
     const parts = foot;
     for (const part of parts) {

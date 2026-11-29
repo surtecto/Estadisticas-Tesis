@@ -7,6 +7,7 @@ import { buildTable } from './table.js';
 import { jsonToRows, parseCSV } from './parse.js';
 import { geoFeatures } from '../charts/geo.js';
 import { d3 } from '../charts/core.js';
+import { CENSO, CITA_INDEC } from './censo2022.js';
 
 const ES = { Adelie: 'Adelia', Chinstrap: 'Barbijo', Gentoo: 'Papúa', MALE: 'Macho', FEMALE: 'Hembra' };
 export const SAMPLES = [
@@ -57,6 +58,18 @@ export const SAMPLES = [
       const rows = G.features.map((f) => ({ Partido: titleCase(f.name), Cabecera: titleCase(f.properties.c || ''), 'Superficie (km²)': Math.round(d3.geoArea(f) * R * R) }));
       return buildTable(jsonToRows(rows), { name: 'Partidos bonaerenses', source: { file: 'cartografía incluida', citation: this.source } });
     },
+  },
+  {
+    id: 'censo-partidos', name: 'Censo 2022: los 135 partidos bonaerenses', desc: 'Población 2010 y 2022, densidad, envejecimiento, tenencia, gas de red, viviendas sin personas, cobertura de salud, actividad y migración, por partido. Para mapas, comparaciones y correlaciones.',
+    source: CITA_INDEC, build() { return CENSO.partidos(); },
+  },
+  {
+    id: 'censo-giles-edad', name: 'Censo 2022: Giles por edad y sexo', desc: 'Grupos quinquenales de edad por sexo en San Andrés de Giles, como los publica el INDEC. Para la pirámide de población.',
+    source: CITA_INDEC, build() { return CENSO.edad(); },
+  },
+  {
+    id: 'censo-giles-radios', name: 'Censo 2022: radios censales de Giles', desc: '91 radios con 25 indicadores de vivienda, hogar y población, y su ámbito (cabecera, pueblos, campo). Para tipologías, componentes principales y modelos.',
+    source: 'Elaboración propia sobre INDEC, Censo 2022, base REDATAM por radio censal.', build() { return CENSO.radios(); },
   },
 ];
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s|\()(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Del|La|Las|Los|Y|E)\b/g, (w) => w.toLowerCase()).replace(/^(\p{L})/u, (m) => m.toUpperCase());

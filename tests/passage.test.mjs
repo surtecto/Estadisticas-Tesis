@@ -5,6 +5,9 @@ import { runAnalysis } from '../src/stats/analyses.js';
 import { CHART_TYPES } from '../src/charts/types.js';
 
 const T = {}; for (const s of SAMPLES) { T[s.id] = s.build(); T[s.id].id = s.id; }
+// cuadros del Censo 2022 (INDEC): párrafos reales sobre tablas reales
+import { CENSO } from '../src/data/censo2022.js';
+T['c-serie'] = CENSO.serie(); T['c-cond'] = CENSO.condiciones(); T['c-part'] = CENSO.partidos(); T['c-radios'] = CENSO.radios(); T['c-edad'] = CENSO.edad();
 const M = (level, discipline = 'general', purpose = 'tesis') => ({ level, discipline, purpose });
 const CASES = [
   ['gapminder', M('media', 'geografia'), 'Entre 1955 y 2005 la esperanza de vida aumentó en todas las regiones, aunque África subsahariana quedó rezagada.', 'line', { color: 'Región' }],
@@ -29,6 +32,15 @@ const CASES = [
   ['gapminder', M('media'), 'La esperanza de vida aumentó en todas las regiones.', 'line', { color: 'Región' }],
   ['pinguinos', M('media'), 'En la isla Biscoe los machos pesan en promedio 5.100 g.', 'box', { y: 'Masa' }],
   ['partidos', M('simple', 'geografia'), 'La Matanza es el partido más poblado, seguido por La Plata y Lomas de Zamora.', 'bar', { x: 'Partido' }],
+  ['c-serie', M('simple', 'urbanismo', 'gestion'), 'En Giles la población de 65 años y más se mantiene cerca del 12 % desde 1980, mientras que en la provincia aumentó del 8,2 % al 12,1 %.', 'line', { color: 'Jurisdicción', y: 'Población de 65' }],
+  ['c-cond', M('simple', 'urbanismo', 'gestion'), 'En San Andrés de Giles, seis de cada diez hogares son propietarios de la vivienda que habitan, pero solo el 44 % tiene escritura; uno de cada cinco alquila y el 6,6 % ocupa una vivienda cedida por trabajo.', 'bar', { x: 'Categoría' }],
+  ['c-part', M('media', 'geografia'), 'Entre 2010 y 2022 los partidos del interior crecieron más que los del conurbano: la mediana de la variación fue de 14,8 % en el interior contra 8,8 % en el conurbano.', 'box', { x: 'Ámbito', y: 'Variación' }],
+  ['c-part', M('media', 'geografia'), 'Los partidos más envejecidos son los que menos crecieron: a mayor índice de envejecimiento, menor variación de la población entre 2010 y 2022.', 'scatter', { x: 'Índice de envejecimiento', y: 'Variación' }],
+  ['c-radios', M('compleja', 'geografia'), 'El porcentaje de viviendas sin personas presentes de cada radio depende del ámbito, de los ocupados en el agro, de los hogares en vivienda cedida, de la población de 65 años y más y de los llegados en los últimos 5 años.', 'coef', { y: 'Viviendas sin personas' }],
+  ['c-radios', M('media', 'geografia'), 'El porcentaje de viviendas sin personas presentes de cada radio depende del ámbito, de los ocupados en el agro, de los hogares en vivienda cedida, de la población de 65 años y más y de los llegados en los últimos 5 años.', 'scatter', { y: 'Viviendas sin personas', x: 'Ocupados en el agro' }],
+  ['c-radios', M('media', 'geografia'), 'En el campo, más de la mitad de los hogares ocupa una vivienda cedida, contra el 6,6 % en la cabecera.', 'box', { x: 'Ámbito', y: 'Hogares en vivienda cedida' }],
+  ['c-edad', M('simple', 'geografia'), 'La pirámide de Giles muestra una base todavía ancha: los menores de 15 años son el 23 % de la población.', 'pyramid', {}],
+  ['c-part', M('simple', 'geografia'), 'San Andrés de Giles tiene 26.510 habitantes y una densidad de 23,5 habitantes por km².', 'kpi', {}],
   ['pinguinos', M('media'), 'Texto sin ninguna relación con la tabla: el habitar pampeano es una práctica situada.', null, {}],
 ];
 const verbose = process.argv.includes('-v');
@@ -43,6 +55,13 @@ const READS = [
   ['pinguinos', 'En la isla Biscoe los machos pesan en promedio 5.100 g.', (rd, t) => { const ck = checkNumbers(t, rd, null); return ck.numbers[0].ok && /Biscoe.*Macho/.test(ck.numbers[0].hits[0]); }],
   ['gapminder', 'En 2005 el promedio africano de esperanza de vida fue de 54 años contra 77 en Europa.', (rd, t) => { const ck = checkNumbers(t, rd, null); return !ck.numbers[0].ok && /África subsahariana» en 2005/.test(ck.numbers[0].near) && /Europa y Asia central» en 2005/.test(ck.numbers[1].near || ''); }],
   ['gapminder', 'El ingreso por habitante creció en todos los países.', (rd, t) => !checkNumbers(t, rd, null).claims.length],
+  ['c-serie', 'En Giles la población de 65 años y más se mantiene cerca del 12 % desde 1980, mientras que en la provincia aumentó del 8,2 % al 12,1 %.', (rd, t) => { const ck = checkNumbers(t, rd, null); return ck.numbers.length >= 3 && ck.numbers.every((q) => q.ok); }],
+  ['c-cond', 'En San Andrés de Giles, seis de cada diez hogares son propietarios de la vivienda que habitan, pero solo el 44 % tiene escritura; uno de cada cinco alquila y el 6,6 % ocupa una vivienda cedida por trabajo.', (rd, t) => { const tema = t.columns.find((c) => c.name === 'Tema'); const ck = checkNumbers(t, rd, { enc: {}, filters: [{ col: tema.key, op: 'eq', val: 'Tenencia de la vivienda' }] }); return ck.numbers.length === 4 && ck.numbers.every((q) => q.ok) && /Propia…/.test(ck.numbers[0].hits[0]); }],
+  ['c-part', 'Entre 2010 y 2022 los partidos del interior crecieron más que los del conurbano: la mediana de la variación fue de 14,8 % en el interior contra 8,8 % en el conurbano.', (rd, t) => { const ck = checkNumbers(t, rd, null); return ck.numbers.length === 2 && ck.numbers.every((q) => q.ok && /mediana/.test(q.hits[0])) && rd.times.length === 2; }],
+  ['c-part', 'Los partidos más envejecidos son los que menos crecieron: a mayor índice de envejecimiento, menor variación de la población entre 2010 y 2022.', (rd) => !rd.numbers.length && !rd.cols.some((o) => /^Población 20/.test(o.col.name))],
+  ['c-radios', 'En el campo, más de la mitad de los hogares ocupa una vivienda cedida, contra el 6,6 % en la cabecera.', (rd, t) => { const ck = checkNumbers(t, rd, null); return ck.numbers.length >= 2 && ck.numbers.every((q) => q.ok); }],
+  ['c-part', 'San Andrés de Giles tiene 26.510 habitantes y una densidad de 23,5 habitantes por km².', (rd, t) => { const ck = checkNumbers(t, rd, null); return ck.numbers.length === 2 && ck.numbers.every((q) => q.ok && /San Andrés de Giles/.test(q.hits[0])) && rd.cols.some((o) => o.col.name === 'Población 2022') && !rd.cols.some((o) => o.col.name === 'Población 2010'); }],
+  ['c-part', 'San Andrés de Giles tiene 28.000 habitantes.', (rd, t) => !checkNumbers(t, rd, null).numbers[0].ok],
 ];
 for (const [tid, text, test] of READS) {
   const rd = readPassage(text, T[tid]);

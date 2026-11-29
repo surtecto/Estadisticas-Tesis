@@ -7,8 +7,7 @@ import * as S from '../stats/engine.js';
 import { getCol, isNum, levelsOf, aggregate, dateToTime } from '../data/table.js';
 import {
   d3, text, textWidth, wrapText, fitText, enc, groupAgg, levelsIn, niceLinear, layoutPlot, drawGridY, drawGridX, axisLeft, axisBottom,
-  colorScale, singleColor, fillFor, glowFilter, makeFormat, readableOn, tickFmt, unitFormat,
-} from './core.js';
+  colorScale, singleColor, fillFor, glowFilter, makeFormat, readableOn, tickFmt, unitFormat, unitOf } from './core.js';
 import { withLegend, catLegend, tip, fmtV, yAxisTitle, xAxisTitle } from './render-xy.js';
 
 // orden de aparición en la tabla para categorías sin orden propio (etapas, procesos)
@@ -617,7 +616,7 @@ export function hexbin(ctx) {
   const sx0 = niceLinear(xd, 6, { log: o.xLog }), sy0 = niceLinear(yd, 5, { log: o.yLog });
   const xt = sx0.ticks(6), yt = sy0.ticks(5);
   const box0 = ctx.box;
-  const yTitle = ctx.noYTitle ? '' : `${ey.name}${ey.col.unit ? ` (${ey.col.unit})` : ''}`;
+  const yTitle = ctx.noYTitle ? '' : `${ey.name}${unitOf(ey)}`;
   const tmpL = layoutPlot(ctx, { ...box0, w: box0.w * 0.82 }, { yTicks: yt, xTicks: xt, yTitle, xTitle: xAxisTitle(ctx, ex) });
   const sx = sx0.copy().range([tmpL.inner.x, tmpL.inner.x + tmpL.inner.w]), sy = sy0.copy().range([tmpL.inner.y + tmpL.inner.h, tmpL.inner.y]);
   const rad = Math.max(3, Math.min(tmpL.inner.w, tmpL.inner.h) / (+o.hexSize || 18));
@@ -767,25 +766,34 @@ export function tableChart(ctx) {
   const box = withLegend(ctx, null);
   const g = ctx.g, fs = ctx.th.sizes;
   const names = vars.map((k) => getCol(ctx.table, k).name);
-  const lw = Math.min(box.w * 0.3, Math.max(textWidth(ex.name, fs.tick, ctx.th.font, 700), ...lv.map((l) => textWidth(l, fs.tick, ctx.th.font))) + fs.tick);
-  const cw = (box.w - lw) / vars.length;
-  const head = fs.tick * 2.6;
-  const rh = Math.min(fs.tick * 2, (box.h - head) / lv.length);
   const f = fmtV(ctx);
-  text(g, box.x, box.y + head - fs.tick * 0.6, ex.name, { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, weight: 700 });
-  names.forEach((n, k) => wrapText(n, fs.tick, cw - fs.tick, ctx.th.font, 700, 2).forEach((l, q, arr) => text(g, box.x + lw + k * cw + cw - fs.tick * 0.5, box.y + head - fs.tick * 0.6 - (arr.length - 1 - q) * fs.tick * 1.1, l, { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, weight: 700, anchor: 'end' })));
+  // con más variables que grupos, la tabla se lee mejor girada: una variable por fila y un grupo por columna
+  // (cada fila tiene su propia escala: se comparan los grupos dentro de cada variable)
+  const flip = ctx.opt.tableFlip != null ? !!ctx.opt.tableFlip : vars.length > lv.length && lv.length <= 6;
+  const rowsL = flip ? names : lv, colsL = flip ? lv : names;
+  const cell = (r, k) => (flip ? vals[k][r] : vals[r][k]);
+  const lw = Math.min(box.w * (flip ? 0.46 : 0.3), Math.max(textWidth(flip ? '' : ex.name, fs.tick, ctx.th.font, 700), ...rowsL.map((l) => textWidth(l, fs.tick, ctx.th.font))) + fs.tick);
+  const cw = (box.w - lw) / colsL.length;
+  const headL = colsL.map((n) => wrapText(n, fs.tick, cw - fs.tick, ctx.th.font, 700, 4));
+  const head = fs.tick * (1.5 + 1.1 * Math.max(...headL.map((l) => l.length)));
+  const rh = Math.min(fs.tick * 2, (box.h - head) / rowsL.length);
+  if (!flip) text(g, box.x, box.y + head - fs.tick * 0.6, ex.name, { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, weight: 700 });
+  headL.forEach((ls, k) => ls.forEach((l, q, arr) => text(g, box.x + lw + k * cw + cw - fs.tick * 0.5, box.y + head - fs.tick * 0.6 - (arr.length - 1 - q) * fs.tick * 1.1, l, { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, weight: 700, anchor: 'end' })));
   svgEl('line', { x1: box.x, x2: box.x + box.w, y1: box.y + head, y2: box.y + head, stroke: ctx.c.ink, 'stroke-width': ctx.axisW }, g);
+  // escala de las barras: por variable (por columna en la tabla derecha, por fila en la girada)
   const maxes = js.map((_, k) => Math.max(...vals.map((r) => Math.abs(r[k] || 0))) || 1);
-  const pal = PAL(ctx, vars.length);
-  lv.forEach((l, i) => {
+  const pal = PAL(ctx, flip ? lv.length : vars.length);
+  rowsL.forEach((l, i) => {
     const y = box.y + head + i * rh;
     if (i % 2) svgEl('rect', { x: box.x, y, width: box.w, height: rh, fill: ctx.th.dark ? mixHex(ctx.c.bg, '#ffffff', 0.04) : mixHex(ctx.c.grid, ctx.c.bg, 0.5) }, g);
     text(g, box.x + fs.tick * 0.2, y + rh / 2, fitText(l, fs.tick, lw - fs.tick * 0.5, ctx.th.font), { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, baseline: 'central' });
-    vals[i].forEach((v, k) => {
+    colsL.forEach((_, k) => {
+      const v = cell(i, k), mx = maxes[flip ? i : k];
       const x0 = box.x + lw + k * cw;
-      if (v != null) svgEl('rect', { x: x0 + fs.tick * 0.3, y: y + rh * 0.2, width: (cw - fs.tick * 0.8) * (Math.abs(v) / maxes[k]), height: rh * 0.6, fill: mixHex(pal[k], ctx.c.bg, 0.55) }, g);
+      if (v != null) svgEl('rect', { x: x0 + fs.tick * 0.3, y: y + rh * 0.2, width: (cw - fs.tick * 0.8) * (Math.abs(v) / mx), height: rh * 0.6, fill: mixHex(pal[k], ctx.c.bg, 0.55) }, g);
       text(g, x0 + cw - fs.tick * 0.5, y + rh / 2, v == null ? '—' : f(v), { size: fs.tick, fill: ctx.c.ink, family: ctx.th.font, anchor: 'end', baseline: 'central' });
     });
   });
-  svgEl('line', { x1: box.x, x2: box.x + box.w, y1: box.y + head + lv.length * rh, y2: box.y + head + lv.length * rh, stroke: ctx.c.ink, 'stroke-width': ctx.axisW }, g);
+  svgEl('line', { x1: box.x, x2: box.x + box.w, y1: box.y + head + rowsL.length * rh, y2: box.y + head + rowsL.length * rh, stroke: ctx.c.ink, 'stroke-width': ctx.axisW }, g);
+  if (flip) ctx.note('En la tabla, la barra de cada celda se mide contra el mayor valor de su fila.');
 }

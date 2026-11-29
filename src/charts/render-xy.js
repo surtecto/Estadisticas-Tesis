@@ -7,8 +7,7 @@ import { num1, pcell } from '../stats/report.js';
 import { levelsOf, getCol, isNum } from '../data/table.js';
 import {
   d3, text, textWidth, fitText, enc, valOf, groupAgg, levelsIn, niceLinear, layoutPlot, drawGridY, drawGridX, axisLeft, axisBottom,
-  colorScale, singleColor, fillFor, glowFilter, makeFormat, timeValue, measureLegend, drawLegend, wrapText,
-} from './core.js';
+  colorScale, singleColor, fillFor, glowFilter, makeFormat, timeValue, measureLegend, drawLegend, wrapText, unitOf } from './core.js';
 
 // ---------- leyenda: reserva lugar y la dibuja ----------
 export function withLegend(ctx, lg) {
@@ -32,14 +31,15 @@ export const catLegend = (ctx, title, levels, color, shape) => (levels.length > 
 export const tip = (el, html) => { el.setAttribute('data-tip', html); return el; };
 export const fmtV = (ctx) => makeFormat({ comma: ctx.comma, decimals: ctx.opt.valueDecimals ?? null });
 export function yAxisTitle(ctx, e, agg) {
-  if (ctx.opt.yTitle != null && ctx.opt.yTitle !== '') return ctx.opt.yTitle;
+  if (ctx.opt.yTitle != null && ctx.opt.yTitle !== '') return String(ctx.opt.yTitle).trim();
   if (ctx.noYTitle) return '';
   if (!e) return 'Cantidad de casos';
-  const unit = e.col.unit ? ` (${e.col.unit})` : '';
+  const unit = unitOf(e);
   const a = { mean: 'Media de ', median: 'Mediana de ', sum: '', count: 'Casos', max: 'Máximo de ', min: 'Mínimo de ', sd: 'DE de ', pct: '% de ', first: '' }[agg || 'sum'] ?? '';
   return agg === 'count' ? 'Cantidad de casos' : `${a}${a ? e.name.charAt(0).toLowerCase() + e.name.slice(1) : e.name}${unit}`;
 }
-export const xAxisTitle = (ctx, e) => (ctx.opt.xTitle != null && ctx.opt.xTitle !== '' ? ctx.opt.xTitle : ctx.noXTitle || !e ? '' : `${e.name}${e.col.unit ? ` (${e.col.unit})` : ''}`);
+// un título de solo espacios lo oculta (el nombre de la columna no siempre aporta: «Categoría», «Partido»)
+export const xAxisTitle = (ctx, e) => (ctx.opt.xTitle != null && ctx.opt.xTitle !== '' ? String(ctx.opt.xTitle).trim() : ctx.noXTitle || !e ? '' : `${e.name}${unitOf(e)}`);
 function refLines(ctx, g, sy, inner, horizontal = false, sx = null) {
   const v = ctx.opt.refLine;
   if (v == null || v === '' || !Number.isFinite(+v)) return;
@@ -252,7 +252,7 @@ export function meanci(ctx) {
   const color = colorScale(ctx, ec ? ec.key : null);
   const box = withLegend(ctx, ec ? catLegend(ctx, ec.name, cl, color, 'circle') : null);
   const g = ctx.g;
-  const yTitle = ctx.noYTitle ? '' : (o.yTitle || `${ey.name}${ey.col.unit ? ` (${ey.col.unit})` : ''}`);
+  const yTitle = ctx.noYTitle ? '' : (o.yTitle || `${ey.name}${unitOf(ey)}`);
   const sy0 = yScale(ctx, dom, { h: box.h });
   const yt = sy0.ticks(Math.max(3, Math.round(box.h / (ctx.th.sizes.tick * 4.2))));
   const L = layoutPlot(ctx, box, { xBand: true, xLabels: xl, yTicks: yt, yTitle, xTitle: xAxisTitle(ctx, ex) });
@@ -457,7 +457,7 @@ function boxLike(ctx, violin) {
   const box = withLegend(ctx, cl.length > 1 ? catLegend(ctx, ec.name, cl, color) : null);
   const g = ctx.g;
   const horiz = o.orientation === 'h' && !violin;
-  const yTitle = ctx.noYTitle ? '' : o.yTitle || `${ey.name}${ey.col.unit ? ` (${ey.col.unit})` : ''}`;
+  const yTitle = ctx.noYTitle ? '' : o.yTitle || `${ey.name}${unitOf(ey)}`;
   const extra = 0;
   const nT = Math.max(3, Math.round((horiz ? box.w : box.h) / (ctx.th.sizes.tick * (horiz ? 7 : 4.2))));
   const sv0 = niceLinear(ctx.fixed?.y ? [ctx.fixed.y[0], ctx.fixed.y[1] + extra] : [lo, hi + extra], nT, { zero: o.yZero, min: o.yMin, max: o.yMax, log: o.yLog });
@@ -626,7 +626,7 @@ export function scatter(ctx) {
   const sx0 = niceLinear(ctx.fixed?.x || xd, Math.max(3, Math.round(box2.w / (ctx.th.sizes.tick * 7))), { zero: o.xZero, min: o.xMin, max: o.xMax, log: o.xLog });
   const sy0 = niceLinear(ctx.fixed?.y || yd, Math.max(3, Math.round(box2.h / (ctx.th.sizes.tick * 4.2))), { zero: o.yZero, min: o.yMin, max: o.yMax, log: o.yLog });
   const xt = sx0.ticks(Math.max(3, Math.round(box2.w / (ctx.th.sizes.tick * 7)))), yt = sy0.ticks(Math.max(3, Math.round(box2.h / (ctx.th.sizes.tick * 4.2))));
-  const yTitle = ctx.noYTitle ? '' : o.yTitle || `${ey.name}${ey.col.unit ? ` (${ey.col.unit})` : ''}`;
+  const yTitle = ctx.noYTitle ? '' : o.yTitle || `${ey.name}${unitOf(ey)}`;
   const L = layoutPlot(ctx, box2, { yTicks: yt, xTicks: xt, yTitle, xTitle: xAxisTitle(ctx, ex) });
   const inner = L.inner;
   const sx = sx0.copy().range([inner.x, inner.x + inner.w]), sy = sy0.copy().range([inner.y + inner.h, inner.y]);
@@ -664,23 +664,35 @@ export function scatter(ctx) {
     const jx = jit ? (((i * 0.618) % 1) - 0.5) * jit : 0, jy = jit ? (((i * 0.382) % 1) - 0.5) * jit : 0;
     tip(svgEl('circle', { cx: sx(p.x) + jx, cy: sy(p.y) + jy, r: sizeF ? sizeF(p.s) : ctx.pointR, fill: col, 'fill-opacity': dim ? 0.15 : sizeF ? 0.6 : ctx.th.pointOpacity, stroke: ctx.c.bg, 'stroke-width': ctx.gapW * 0.7, 'data-cat': catColor ? String(p.c) : null }, gl), `${p.l != null ? `<b>${p.l}</b><br>` : ''}${ex.name}: ${fmt(p.x)}<br>${ey.name}: ${fmt(p.y)}${ec ? `<br>${ec.name}: ${p.c}` : ''}${es ? `<br>${es.name}: ${fmt(p.s)}` : ''}`);
   });
+  // la ecuación va en la esquina con menos puntos, sobre un fondo que la separa de la nube; los rótulos la esquivan
+  let eqBox = null;
+  if (eqs.length) {
+    const fs = ctx.th.sizes.label, lh = fs * 1.3;
+    const lines = eqs.flatMap((e) => e.lines.map((ln, i) => (e.c != null && i === 0 ? `${e.c}: ` : '') + ln));
+    const bw = Math.max(...lines.map((ln) => textWidth(ln, fs, ctx.th.font))) + fs * 1.2, bh = lines.length * lh + fs * 0.5;
+    const corners = [[inner.x, inner.y], [inner.x + inner.w - bw, inner.y], [inner.x, inner.y + inner.h - bh], [inner.x + inner.w - bw, inner.y + inner.h - bh]];
+    const inside = ([x0, y0]) => pts.filter((p) => sx(p.x) >= x0 - 2 && sx(p.x) <= x0 + bw + 2 && sy(p.y) >= y0 - 2 && sy(p.y) <= y0 + bh + 2).length;
+    const [bx, by] = corners.map((c, i) => ({ c, n: inside(c) + i * 0.01 })).sort((a, b) => a.n - b.n)[0].c;
+    eqBox = { x: bx, y: by + bh, w: bw, h: bh };
+    svgEl('rect', { x: bx, y: by, width: bw, height: bh, fill: ctx.c.bg, 'fill-opacity': 0.82 }, g);
+    lines.forEach((ln, i) => text(g, bx + fs * 0.6, by + fs * 1.2 + i * lh, ln, { size: fs, fill: ctx.c.ink, family: ctx.th.font, italic: true }));
+  }
   // rótulos: los extremos, o todos si son pocos
   if (el) {
     const nLab = o.labelSome === 'all' ? pts.length : o.labelSome === 'none' ? 0 : Math.min(pts.length, 8);
     const resid = (p) => Math.abs((p.y - (yd[0] + yd[1]) / 2) / (yd[1] - yd[0] || 1)) + Math.abs((p.x - (xd[0] + xd[1]) / 2) / (xd[1] - xd[0] || 1));
     const pick = pts.length <= nLab ? pts : pts.slice().sort((a, b) => resid(b) - resid(a)).slice(0, nLab);
-    const placed = [];
+    const placed = eqBox ? [eqBox] : [];
     for (const p of pick) {
-      const lx = sx(p.x) + (sizeF ? sizeF(p.s) : ctx.pointR) + 2, ly = sy(p.y) + ctx.th.sizes.label * 0.35;
       const w = textWidth(p.l, ctx.th.sizes.label, ctx.th.font), h = ctx.th.sizes.label;
+      const off = (sizeF ? sizeF(p.s) : ctx.pointR) + 2;
+      // el rótulo va a la derecha del punto; si se sale del gráfico, a la izquierda
+      let lx = sx(p.x) + off; const ly = sy(p.y) + ctx.th.sizes.label * 0.35;
+      if (lx + w > inner.x + inner.w && sx(p.x) - off - w > inner.x) lx = sx(p.x) - off - w;
       if (placed.some((q) => lx < q.x + q.w && lx + w > q.x && ly - h < q.y && ly > q.y - q.h)) continue;
       placed.push({ x: lx, y: ly, w, h });
       text(g, lx, ly, p.l, { size: ctx.th.sizes.label, fill: ctx.c.ink, family: ctx.th.font });
     }
-  }
-  if (eqs.length) {
-    let yy = inner.y + ctx.th.sizes.label * 1.2;
-    for (const e of eqs) for (const ln of e.lines) { text(g, inner.x + ctx.th.sizes.label * 0.6, yy, (e.c != null && ln === e.lines[0] ? `${e.c}: ` : '') + ln, { size: ctx.th.sizes.label, fill: e.c != null ? ctx.c.ink : ctx.c.ink, family: ctx.th.font, italic: true }); yy += ctx.th.sizes.label * 1.3; }
   }
   refLines(ctx, g, sy, inner);
   axisLeft(ctx, g, sy, inner, { ticks: yt, title: yTitle });

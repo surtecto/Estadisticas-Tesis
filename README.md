@@ -31,6 +31,15 @@ El texto queda guardado con el panel: las «preguntas a la figura» señalan des
 
 Es una lectura por reglas, hecha en el navegador y sin servicios externos: reconoce en el párrafo las palabras de la tabla, no lo «entiende». Por eso muestra todo lo que leyó, deja elegir otra propuesta y nada de lo que arma queda fuera de la edición normal.
 
+## Censo 2022: un proyecto de ejemplo por nivel
+En el inicio hay tres proyectos armados con el Censo Nacional de Población, Hogares y Viviendas 2022 (INDEC), uno por nivel de trabajo. Se copian a la planoteca y se pueden modificar; cada uno trae sus tablas, sus figuras, los análisis guardados y el párrafo que acompaña a los gráficos principales.
+
+- **Nivel simple · Giles en cifras** (urbanismo y planeamiento, informe para decidir). San Andrés de Giles: población, hogares y viviendas en cifras, pirámide de edad y sexo, peso de la población mayor desde 1980, tenencia, combustible, desagüe y ocupación de las viviendas como porcentajes, y Giles entre sus seis partidos linderos. Sin pruebas de hipótesis.
+- **Nivel medio · Conurbano e interior** (geografía, tesis). Los 135 partidos bonaerenses: mapa de la variación 2010–2022, conurbano contra interior con su prueba, envejecimiento y crecimiento con recta, intervalo y correlación, y viviendas sin personas presentes frente a viviendas de vacaciones.
+- **Nivel complejo · Los radios de Giles** (geografía, tesis). Los 91 radios censales del partido: componentes principales, conglomerados, perfil de la cabecera, los pueblos y el campo, matriz de correlaciones y una regresión múltiple sobre las viviendas sin personas.
+
+Las tablas quedan también como datos de ejemplo del asistente (partidos, Giles por edad y sexo, radios de Giles). Se preparan con `python3 tools/prep_censo2022.py "<carpeta de cuadros>"` a partir de los cuadros por partido que publica el INDEC y de un procesamiento REDATAM por radio censal; los cuadros originales no están en el repositorio. Dos notas de método quedan escritas en las tablas: los 135 partidos son todos los que hay, no una muestra, así que una prueba de hipótesis sobre ellos dice si la diferencia es grande frente a la dispersión, no si «existe»; y los radios del campo tienen una mediana de 19 hogares, de modo que sus porcentajes se mueven mucho con pocos casos.
+
 ## Datos
 - **Importación:** Excel (`.xlsx`, `.xls`, `.xlsm`), `.ods`, CSV y TSV (detecta separador, coma decimal y codificación de Windows), JSON y celdas pegadas desde una planilla. Elección de la hoja, la fila del encabezado (las tablas del INDEC traen títulos arriba), encabezados de dos filas y notas finales a descartar. Las celdas combinadas se repiten.
 - **Tipos de variable:** numérica, categórica, ordinal (detecta escalas Likert, meses, días y rangos de edad), fecha, texto e identificador; unidad, orden de las categorías y códigos de «sin dato».

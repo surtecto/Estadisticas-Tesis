@@ -9,6 +9,7 @@ import { pickFile, sheetConfigurator } from './importer.js';
 import { readTableFile, parsePasted } from '../data/parse.js';
 import { SAMPLES } from '../data/samples.js';
 import { MODELS } from './models.js';
+import { CENSO_MODELS } from './modelsCenso.js';
 import { getMode, modeConfig, modeLabel, purposeForKind, hasMode } from '../stats/modes.js';
 import { folderStatus, chooseFolder, reconnectFolder, unlinkFolder, syncAll, setDeviceName, deviceName, importForeign } from '../folder.js';
 
@@ -46,6 +47,8 @@ export async function renderHome(app) {
       el('span', { class: 'bs-figure', html: sheetDrawing() }),
       el('span', { class: 'bs-title' }, 'Proyecto nuevo'), el('span', { class: 'bs-text' }, 'Los datos del trabajo, una tabla de Excel, CSV u ODS, y la primera figura: el destino, el estilo y el tipo de gráfico que conviene a tus variables.')),
     el('button', { type: 'button', class: 'btn rebuild-btn', onclick: async () => { const { rebuildAsProject } = await import('./interpret.js'); rebuildAsProject(app); } }, el('strong', {}, 'Rehacer un gráfico existente'), el('span', {}, 'Desde una imagen (JPG, PNG, captura de pantalla) o un JSON: la app lee el tipo, los ejes de abajo y de arriba, los rótulos, las notas y los valores, y lo arma de nuevo para editarlo.')),
+    el('h2', {}, 'Censo 2022: un proyecto por nivel'), el('p', { class: 'home-note' }, 'Los mismos datos del INDEC trabajados en los tres niveles: describir Giles, comparar los partidos bonaerenses y modelar los radios censales. Cada proyecto trae sus tablas, figuras, análisis y el texto que acompaña a cada gráfico.'),
+    el('div', { class: 'examples by-level' }, ...CENSO_MODELS.map((m) => el('button', { type: 'button', class: `example lv-${m.level}`, onclick: () => openModel(app, m) }, el('em', { class: 'ex-tag' }, m.tag), el('strong', {}, m.name), el('span', {}, m.desc)))),
     el('h2', {}, 'Modelos de ejemplo'), el('p', { class: 'home-note' }, 'Proyectos armados con datos reales para ver qué se puede hacer: se copian a tu planoteca y se pueden modificar.'),
     el('div', { class: 'examples' }, ...MODELS.map((m) => el('button', { type: 'button', class: 'example', onclick: () => openModel(app, m) }, el('strong', {}, m.name), el('span', {}, m.desc)))));
   // planoteca

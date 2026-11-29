@@ -101,13 +101,17 @@ export const ANALYSES = [
     run(t, p) {
       const rows = rowsOf(t, p);
       const j = colIndex(t, p.v), wj = p.weight ? colIndex(t, p.weight) : -1;
-      const levels = levelsOf(t, p.v);
-      const counts = levels.map((l) => rows.filter((r) => r[j] != null && String(r[j]) === l).reduce((a, r) => a + (wj >= 0 ? r[wj] || 0 : 1), 0));
+      // solo las categorías presentes en las filas que entran (con un filtro, las demás no existen); en tablas ya agregadas, de mayor a menor
+      const present = new Set(rows.filter((r) => r[j] != null).map((r) => String(r[j])));
+      let levels = levelsOf(t, p.v).filter((l) => present.has(l));
+      let counts = levels.map((l) => rows.filter((r) => r[j] != null && String(r[j]) === l).reduce((a, r) => a + (wj >= 0 ? r[wj] || 0 : 1), 0));
+      if (wj >= 0) { const ix = levels.map((_, i) => i).sort((a, b) => counts[b] - counts[a]); levels = ix.map((i) => levels[i]); counts = ix.map((i) => counts[i]); }
       const missing = rows.filter((r) => r[j] == null).length;
       const N = counts.reduce((a, b) => a + b, 0);
+      const dec = wj >= 0 && counts.some((c) => !Number.isInteger(c)) ? 1 : 0;
       let cum = 0;
-      const body = levels.map((l, i) => { cum += counts[i]; const [lo, hi] = S.wilsonCI(counts[i], N); return [l, num(counts[i], wj >= 0 ? 1 : 0), num((counts[i] / N) * 100, 1), num((cum / N) * 100, 1), `${num(lo * 100, 1)}–${num(hi * 100, 1)}`]; });
-      body.push(['Total', num(N, wj >= 0 ? 1 : 0), '100,0', '', '']);
+      const body = levels.map((l, i) => { cum += counts[i]; const [lo, hi] = S.wilsonCI(counts[i], N); return [l, num(counts[i], dec), num((counts[i] / N) * 100, 1), num((cum / N) * 100, 1), `${num(lo * 100, 1)}–${num(hi * 100, 1)}`]; });
+      body.push(['Total', num(N, dec), '100,0', '', '']);
       const out = [T(`Tabla. Distribución de frecuencias de ${nameOf(t, p.v)}`, ['Categoría', 'Frecuencia', '%', '% acumulado', 'IC 95 % (Wilson)'], body, missing ? `${missing} casos sin dato no se incluyen en los porcentajes.` : '')];
       if (N > 0 && levels.length) {
         const ord = levels.map((l, i) => ({ l, c: counts[i] })).filter((o) => o.c > 0).sort((a, b) => b.c - a.c);
@@ -119,7 +123,7 @@ export const ANALYSES = [
       }
       if (levels.length > 7) out.push(W(`${levels.length} categorías: en un gráfico conviene agrupar las menores en «Otras» u ordenar las barras por frecuencia.`));
       out.push(Q(['¿Quién definió estas categorías y qué quedó fuera de ellas (la categoría «Otros» suele esconder lo más interesante)?', '¿El porcentaje se calcula sobre el total de casos o sobre los que respondieron?']));
-      return { title: 'Frecuencias', blocks: out, chart: { type: 'bar', enc: { x: p.v }, agg: 'count', options: { sort: 'desc' } } };
+      return { title: 'Frecuencias', blocks: out, chart: { type: 'bar', enc: { x: p.v, ...(p.weight ? { y: p.weight } : {}) }, agg: p.weight ? 'sum' : 'count', options: { sort: 'desc' } } };
     },
   },
   // ===================== relacionar categorías =====================

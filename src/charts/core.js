@@ -427,3 +427,11 @@ export function drawLegend(ctx, g0, lg, box) {
 }
 
 export { d3 };
+
+// unidad entre paréntesis para el título de un eje, salvo que el nombre de la columna ya la diga («Variación (%)»)
+export function unitOf(e) {
+  const u = e && e.col && e.col.unit;
+  if (!u) return '';
+  const nm = String(e.name || '');
+  return nm.includes(`(${u})`) || (u === '%' && nm.includes('%')) ? '' : ` (${u})`;
+}

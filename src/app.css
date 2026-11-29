@@ -1333,3 +1333,10 @@ mark.mk-number.mk-miss { background: #f1f1f1; border-bottom: 2px dashed #8b979f;
 .gen-text textarea { width: 100%; font: 13px/1.45 var(--serif, Georgia, serif); resize: vertical; margin-top: 6px; }
 .plan-lv.plan-tx { color: var(--accent); border-color: var(--accent); }
 @media (max-width: 860px) { .psg { grid-template-columns: minmax(0, 1fr); } .psg-card { grid-template-columns: 130px minmax(0, 1fr); } .psg-k { flex-basis: 84px; } }
+
+/* ---- proyectos de ejemplo por nivel ---- */
+.examples.by-level { margin-bottom: 22px; }
+.example .ex-tag { font-style: normal; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.example.lv-simple, .example.lv-media, .example.lv-compleja { padding-left: 12px; border-left: 3px solid var(--sheet-rule); }
+.example.lv-media { border-left-color: #9fb3c2; }
+.example.lv-compleja { border-left-color: var(--ink); }

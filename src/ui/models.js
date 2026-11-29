@@ -4,9 +4,9 @@ import { getSample } from '../data/samples.js';
 import { uid } from '../util.js';
 import { buildTable } from '../data/table.js';
 
-const k = (t, prefix) => { const c = t.columns.find((x) => x.name.startsWith(prefix)); if (!c) throw new Error(`Falta la columna ${prefix}`); return c.key; };
-const P = (t, type, enc, options = {}, extra = {}) => ({ id: uid('P'), tableId: t.id, type, enc, options: { legend: 'auto', ...options }, filters: [], agg: 'sum', title: '', span: 1, ...extra });
-async function finish(id) { const pr = await getProject(id); pr.activeFigureId = (pr.figureIds || [])[0] || null; await saveProject(pr); return pr; }
+export const k = (t, prefix) => { const c = t.columns.find((x) => x.name.startsWith(prefix)); if (!c) throw new Error(`Falta la columna ${prefix}`); return c.key; };
+export const P = (t, type, enc, options = {}, extra = {}) => ({ id: uid('P'), tableId: t.id, type, enc, options: { legend: 'auto', ...options }, filters: [], agg: 'sum', title: '', span: 1, ...extra });
+export async function finish(id) { const pr = await getProject(id); pr.activeFigureId = (pr.figureIds || [])[0] || null; await saveProject(pr); return pr; }
 async function project(meta, sampleIds, mode = null) {
   const p = await createProject({ kind: 'tesis-doctoral', author: '', ...meta }, mode ? { mode } : {});
   const ts = {};
