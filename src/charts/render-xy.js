@@ -726,7 +726,7 @@ function lineArea(ctx, isArea) {
   const box2 = withLegend(ctx, ec && !(endLab && (ctx.opt.legend || 'auto') === 'auto') ? catLegend(ctx, ec.name, cl, color, isArea ? 'square' : 'line') : null);
   const g = ctx.g;
   // margen derecho para rótulos al final de las líneas
-  const labW = endLab ? Math.min(box2.w * 0.28, Math.max(...cl.map((c) => textWidth(c, ctx.th.sizes.label, ctx.th.font))) + ctx.th.sizes.label) : 0;
+  const labW = endLab ? Math.min(box2.w * 0.36, Math.max(...cl.map((c) => textWidth(c, ctx.th.sizes.label, ctx.th.font))) + ctx.th.sizes.label) : 0;
   const bx = { ...box2, w: box2.w - labW };
   const yTitle = mode === 'percent' ? (o.yTitle || 'Porcentaje') : base100 ? (o.yTitle || 'Índice (primer valor = 100)') : yAxisTitle(ctx, ey, agg);
   const sy0 = niceLinear(ctx.fixed?.y || [lo, hi], Math.max(3, Math.round(bx.h / (ctx.th.sizes.tick * 4.2))), { zero: isArea || o.yZero, min: o.yMin, max: o.yMax, log: o.yLog });
